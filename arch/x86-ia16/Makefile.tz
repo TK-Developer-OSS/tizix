@@ -50,6 +50,8 @@ define KW_H
 #define KW_WAKE_O  $(shell echo $$((5*$(N)+0x109)))
 #define KW_SP_O    $(N)
 #define KW_SS_O    $(shell echo $$((6*$(N)+0x10A)))
+#define KW_NAME_O  $(shell echo $$((8*$(N)+0x10A+0x10)))
+#define KW_ARGS_O  $(shell echo $$((24*$(N)+0x10A+0x10)))
 #define MAXSLOT    $(N)
 #define KW_OUT_O   $(shell echo $$((3*$(N)+0x102)))
 #define SCSTK      $(shell echo $$((1<<$(X86_SCSTK_SHIFT))))

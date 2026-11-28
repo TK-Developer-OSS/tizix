@@ -433,3 +433,69 @@ T_\name:
         FSX f_open, f_open
         FSX f_read, f_read
         FSX f_close, f_close
+
+/* ---- PC/XT keyboard (8255, no 8042): IRQ1 fills a ring of scan codes ----
+ * The XT keyboard sends its next scan code without waiting for the acknowledge (PCjs: every 25ms), so polling port
+ * 0x60 from kb_poll loses keys whenever another process holds the CPU for longer. The ISR takes each code at once.
+ * It runs on whatever DS/SS it interrupted, so the ring is addressed through CS (= the kernel's DS). */
+#define KBR_SIZE 32
+        .text
+        .globl  tz_kbd_xt_on
+tz_kbd_xt_on:                           # hook INT 09h and unmask IRQ1
+        pushw   %es
+        cli
+        xorw    %ax, %ax
+        movw    %ax, %es
+        movw    $kbd_xt_isr, %es:0x24
+        movw    %cs, %es:0x26
+        movb    %al, kbr_head
+        movb    %al, kbr_tail
+        inb     $0x21, %al
+        andb    $0xFD, %al
+        outb    %al, $0x21
+        sti
+        popw    %es
+        ret
+        .globl  tz_kbd_get
+tz_kbd_get:                             # tz_kbd_get() -> next scan code, 0 when the ring is empty
+        xorw    %ax, %ax
+        movb    kbr_tail, %bl
+        cmpb    kbr_head, %bl
+        je      1f
+        xorb    %bh, %bh
+        movb    kbr_buf(%bx), %al
+        incb    %bl
+        andb    $KBR_SIZE - 1, %bl
+        movb    %bl, kbr_tail
+1:      ret
+kbd_xt_isr:
+        pushw   %ax
+        pushw   %bx
+        inb     $0x60, %al              # the scan code
+        movb    %al, %ah
+        inb     $0x61, %al              # acknowledge: pulse port B bit 7
+        orb     $0x80, %al
+        outb    %al, $0x61
+        andb    $0x7F, %al
+        outb    %al, $0x61
+        testb   %ah, %ah
+        jz      2f
+        movb    %cs:kbr_head, %bl
+        xorb    %bh, %bh
+        movb    %bl, %al
+        incb    %al
+        andb    $KBR_SIZE - 1, %al
+        cmpb    %cs:kbr_tail, %al
+        je      2f                      # full: drop it
+        movb    %ah, %cs:kbr_buf(%bx)
+        movb    %al, %cs:kbr_head
+2:      movb    $0x20, %al
+        outb    %al, $0x20              # PIC EOI
+        popw    %bx
+        popw    %ax
+        iret
+        .bss
+kbr_head: .byte 0
+kbr_tail: .byte 0
+kbr_buf:  .space KBR_SIZE
+        .text

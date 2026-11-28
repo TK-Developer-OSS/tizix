@@ -20,20 +20,20 @@ int cmd_ps(char *arg)
 {
     char *kw;
     char *state;
-    char *tag;
     char n;
     char cur;
 
     kw = tz_kwork();
     cur = kw[KW_CUR_O];
-    kprintf("BLK ST\n");
-    for (n = 0; n < PROC_BLOCK_MAX + 1; n++) {
+    kprintf("BLK ST CMD ARGS\n");
+    state = "rdy";
+    if (cur == 0) state = "run";
+    kprintf("0 %s (init)\n", state);
+    for (n = 1; n < PROC_BLOCK_MAX + 1; n++) {
         if (kw[n] == 0) continue;
         state = "rdy";
         if (n == cur) state = "run";
-        tag = "";
-        if (n == 0) tag = " (sh)";
-        kprintf("%u %s%s\n", n, state, tag);
+        kprintf("%u %s %s %s\n", n, state, kw + KW_NAME_O + n * 16, kw + KW_ARGS_O + n * 8);
     }
     return 1;
 }
@@ -48,14 +48,14 @@ int cmd_kill(char *arg)
     while (*arg == ' ')
         arg = arg + 1;
     if (*arg < '0' || *arg > '9') {
-        kprintf("usage: kill <1..7>\n");
+        kprintf("usage: kill <1..%u>\n", PROC_BLOCK_MAX);
         return 1;
     }
     while (*arg >= '0' && *arg <= '9') {
         n = (n * 10 + (*arg - '0')) & 0xFF;
         arg = arg + 1;
     }
-    if (n < 1 || n > 7) {
+    if (n < 1 || n > PROC_BLOCK_MAX) {
         kprintf("bad block %u\n", n);
         return 1;
     }

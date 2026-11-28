@@ -60,9 +60,20 @@ BLK ST CMD ARGS
 
 ## Try it first
 
-**In your browser, nothing to install:** [tizix on an IBM PC XT](https://tk-developer-oss.github.io/tizix/web/ibm-pc-xt/) — the `x86-ia16` floppy booting on an emulated 8088 (4.77MHz, 256KB, CGA, 360KB floppy) in [PCjs](https://www.pcjs.org), with the open-source [GLaBIOS](https://github.com/640-KB/GLaBIOS). The shell, pipes and `vi` work. The page is in `web/ibm-pc-xt/`.
+### In your browser
 
-If you just want to play with tizix, you don't need to clone anything or build anything — Docker is all it takes, and that includes Docker Desktop on Windows. The `tizix` image has prebuilt kernels, disk images and all three simulators. It doesn't include a compiler, so you can't `make` inside it. For that, see [Building](#building).
+tizix runs right here in your web browser:
+
+**tizix on an IBM PC XT. [ https://tk-developer-oss.github.io/tizix/web/ibm-pc-xt/ ](https://tk-developer-oss.github.io/tizix/web/ibm-pc-xt/)**
+
+- The `x86-ia16` floppy boots in [PCjs](https://www.pcjs.org) on an emulated 8088 (4.77MHz, 256KB, CGA, 360KB floppy), with the open-source [GLaBIOS](https://github.com/640-KB/GLaBIOS). No IBM ROM is used.
+- It reaches the shell in about 15 seconds. Click the screen, then try `ls /bin`, `echo hello | cat`, `a &` then `ps` and `kill`, or `vi`. The arrow keys recall the shell history.
+- Nothing is saved: reloading the page starts again from the original disk.
+- The page is in `web/ibm-pc-xt/`.
+
+### With Docker
+
+Docker is all it takes, and that includes Docker Desktop on Windows. The `tizix` image has prebuilt kernels, disk images and all three simulators. It doesn't include a compiler, so you can't `make` inside it. For that, see [Building](#building).
 
 To keep your files and changes between sessions, run the container in the background with a specific name. You can safely access it using `docker exec`.
 

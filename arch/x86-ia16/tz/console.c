@@ -4,7 +4,8 @@
  *   - port I/O, VGA memory and the interrupt flag go through the tz_* primitives in tz/glue.s
  *   - one declaration per line, no switch/ternary tricks with side effects, no '*p++' in arguments
  *   - values stay below 0x8000 where they are compared or divided (tzcc treats 16-bit values as signed)
- * Keyboard: IRQ1 is masked at the PIC and the 8042 is polled here (JIS layout, scan code set 1).
+ * Keyboard: IRQ1 is masked at the PIC and the 8042 is polled here (JIS layout, scan code set 1). On a PC/XT (8255)
+ * IRQ1 fills a ring in glue.S instead, and the layout is US.
  * Output goes to VGA directly (no BIOS INT 10h, which does STI) and to COM1 when a 16550 is present.
  */
 void tz_outb(unsigned port, unsigned val);
@@ -18,6 +19,8 @@ void tz_halt(void);
 void tz_qemu_exit(void);
 unsigned tz_peekb(unsigned seg, unsigned off);
 void kb_set_us(void);
+void tz_kbd_xt_on(void);
+unsigned tz_kbd_get(void);
 
 int serial_ok;
 char kbd_buf[8];
@@ -56,8 +59,12 @@ void con_init(void)
         kb_xt = 1;
         kb_set_us();
     }
-    /* mask IRQ1 (keyboard) at the PIC: the BIOS INT 09h must not take it, kb_poll reads it */
-    tz_outb(0x21, tz_inb(0x21) | 0x02);
+    /* 8042: mask IRQ1 (keyboard) at the PIC, the BIOS INT 09h must not take it, kb_poll reads it.
+     * PC/XT: IRQ1 goes to the kernel's own handler (glue.S kbd_xt_isr). */
+    if (kb_xt)
+        tz_kbd_xt_on();
+    else
+        tz_outb(0x21, tz_inb(0x21) | 0x02);
 }
 
 /* ---- VGA text 80x25 at B800:0000 ---- */
@@ -315,13 +322,10 @@ void kb_poll(void)
     for (;;) {
         if (kb_pend) break;
         if (kb_xt) {
-            /* PC/XT: no 8042 (port 0x64 reads 0xFF there). The scan code waits in port 0x60 (8255 port A) and
-             * reads 0 when there is none; pulsing port 0x61 bit 7 clears it and lets the next one in. */
-            sc = tz_inb(0x60);
+            /* PC/XT: no 8042 (port 0x64 reads 0xFF there), and the keyboard does not wait for the acknowledge, so
+             * IRQ1 is taken (glue.S kbd_xt_isr) and its ring is read here. */
+            sc = tz_kbd_get();
             if (sc == 0) break;
-            c = tz_inb(0x61);
-            tz_outb(0x61, c | 0x80);
-            tz_outb(0x61, c & 0x7F);
         } else {
             if (!(tz_inb(0x64) & 0x01)) break;
             sc = tz_inb(0x60);
@@ -351,6 +355,15 @@ void kb_poll(void)
                 kb_pend = sc << 8;
             else if (sc == 0x53)                  /* Delete -> 0x7F */
                 kb_pend = 0x7F;
+            continue;
+        }
+        /* keypad arrows / Del without E0: the only arrows of the 83-key PC/XT keyboard (no digits on the keypad) */
+        if (sc == 0x48 || sc == 0x50 || sc == 0x4B || sc == 0x4D) {
+            kb_pend = sc << 8;
+            continue;
+        }
+        if (sc == 0x53) {
+            kb_pend = 0x7F;
             continue;
         }
         if (sc >= 0x7E) continue;

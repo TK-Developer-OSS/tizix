@@ -160,6 +160,37 @@ unsigned x86_blkinfo(unsigned sel)
 }
 
 /* load fname into a free slot and start it; returns the slot number, 0 if none is free or it does not fit, 0xFF if it cannot be opened */
+/* ps's name table in kwork (KW_CMDNAME / KW_CMDARGS of src/kmem.h): the basename without its extension
+ * (up to 15 characters) and the start of the argument string (up to 7), as src/kexec.c ps_note does. */
+void ps_note(char *kw, char n, char *fname, char *arg)
+{
+    char *base;
+    char *dst;
+    unsigned i;
+
+    base = fname;
+    for (i = 0; fname[i]; i++) {
+        if (fname[i] == '/')
+            base = fname + i + 1;
+    }
+    dst = kw + KW_NAME_O + n * 16;
+    i = 0;
+    while (base[i] && base[i] != '.' && i < 15) {
+        dst[i] = base[i];
+        i = i + 1;
+    }
+    dst[i] = 0;
+    dst = kw + KW_ARGS_O + n * 8;
+    i = 0;
+    if (arg) {
+        while (arg[i] && i < 7) {
+            dst[i] = arg[i];
+            i = i + 1;
+        }
+    }
+    dst[i] = 0;
+}
+
 char kexec_file(char *fname, char *arg)
 {
     char *kw;
@@ -261,6 +292,7 @@ char kexec_file(char *fname, char *arg)
     tz_blk_set(n, nblk);
     tz_kw_setw(KW_SP_O + n * 2, csp);
     tz_kw_setw(KW_SS_O + n * 2, pseg);
+    ps_note(kw, n, fname, arg);
     kw[n] = n;                                  /* last: the scheduler may run it from now on */
     return n;
 }
