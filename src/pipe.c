@@ -60,6 +60,19 @@ static volatile unsigned char x86_pipebuf[BUFCAP];
 #define P     ((volatile struct kpipe *)KW_PIPE)
 #define PBUF(pp) ((volatile unsigned char *)BLOCK_ADDR((pp)->bufblk))   /* #82: z80 = RAM_BASE + n*4KB / PLAT_FLAT32 = plat.h の PLAT_SLOT_ADDR(n) */
 #endif
+#if defined(ARCH_Z80_GB)
+/* Game Boy: the buffer block is another bank of the cartridge SRAM, all of them at 0xA000. These map
+ * that bank for one byte and map the caller's bank back (arch/z80-gb/<device>/crt0.s). */
+extern unsigned char gb_peek(unsigned char blk, unsigned addr);
+extern void gb_poke(unsigned char blk, unsigned addr, unsigned char v);
+#define PBUF_RD(i)    gb_peek(P->bufblk, 0xA000u + (i))
+#define PBUF_WR(i, c) gb_poke(P->bufblk, 0xA000u + (i), (c))
+#define PT_RD(i)      PBUF_RD(i)
+#else
+#define PBUF_RD(i)    (PBUF(P)[i])
+#define PBUF_WR(i, c) (PBUF(P)[i] = (c))
+#define PT_RD(i)      (b[i])            /* pipe_tail: through the pointer it took once */
+#endif
 
 /* reader を launch した直後に呼ぶ。バッファブロックを 1 個確保する。
  *   戻り 1=OK / 0=プロセス枠に空きブロック無し(sh は "out of memory")。 */
@@ -133,7 +146,7 @@ int pipe_putc(int c) __sdcccall(0)
     if (reader_gone()) { P->rgone = 1; IRQ_ON(); return -1; }
     if (P->tail < BUFCAP) {
         unsigned int was = P->tail - P->head;
-        PBUF(P)[P->tail] = (unsigned char)c;
+        PBUF_WR(P->tail, (unsigned char)c);
         P->tail++;
         IRQ_ON();
         if (was == 0)
@@ -156,7 +169,7 @@ int pipe_getc(void) __sdcccall(0)
         IRQ_OFF();
         if (P->head < P->tail) {
             unsigned int was = P->tail - P->head;
-            c = PBUF(P)[P->head];
+            c = PBUF_RD(P->head);
             P->head++;
             IRQ_ON();
             if (was == BUFCAP)
@@ -177,7 +190,9 @@ int pipe_getc(void) __sdcccall(0)
  *   "needs FILE or pipe" を出す)。総量 4KB 超なら先頭 4KB 分の末尾 want 行。 */
 unsigned int pipe_tail(unsigned want) __sdcccall(0)   /* unsigned int: HL fully defined for tzcc callers that read HL */
 {
+#if !defined(ARCH_Z80_GB)
     volatile unsigned char *b;
+#endif
     unsigned n, i, start, end, nl;
 
     for (;;) {
@@ -189,23 +204,25 @@ unsigned int pipe_tail(unsigned want) __sdcccall(0)   /* unsigned int: HL fully 
         proc_block();
     }
     n = P->tail;
+#if !defined(ARCH_Z80_GB)
     b = PBUF(P);
+#endif
     IRQ_ON();
     if (n == 0) return 1;
 
     end = n;
-    if (b[end - 1] == '\n') end--;          /* 末尾改行は行区切り扱いで勘定外 */
+    if (PT_RD(end - 1) == '\n') end--;          /* 末尾改行は行区切り扱いで勘定外 */
     start = 0;
     nl = 0;
     i = end;
     while (i > 0) {
         i--;
-        if (b[i] != '\n') continue;
+        if (PT_RD(i) != '\n') continue;
         nl++;
         if (nl >= want) { start = i + 1; break; }
     }
     for (i = start; i < n; i++)
-        kputchar(b[i]);
+        kputchar(PT_RD(i));
     return 1;
 }
 

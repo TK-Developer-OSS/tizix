@@ -1573,8 +1573,15 @@ int main(int argc, char *argv[]) {
     int opt_X = 0;              // -X        : アセンブラを標準出力へ出して終了
     int opt_s = 0;              // -s        : アセンブラのみ生成して終了（tzcc の既定動作。受理のみ）
     int opt_tizix = 0;         // --tizix-user / -T : 生成後に IY 相対 PIC へ変換
+    int opt_sm83 = 0;          // --tizix-user-sm83 : 生成後に SM83(ゲームボーイ)の位置独立コードへ変換
     int opt_x86 = 0;           // --march=x86 : x86-64 バックエンドで出力
     int opt_ia16 = 0;          // --march=ia16 : x86 16bit(8086)バックエンドで出力 [PoC]
+
+    /* --sm83-expand FILE.s : 第 2 段だけを in-place で行う(jrfix_sm83.py が peep.py の後に呼ぶ) */
+    if (argc >= 3 && strcmp(argv[1], "--sm83-expand") == 0) {
+        g_sm83_xip = (argc >= 4 && strcmp(argv[3], "--xip") == 0);
+        return tizix_sm83_transform(argv[2]) ? 1 : 0;
+    }
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -1587,6 +1594,11 @@ int main(int argc, char *argv[]) {
             opt_X = 1;
         } else if (strcmp(a, "-s") == 0) {
             opt_s = 1;
+        } else if (strcmp(a, "--sm83-xip") == 0) {
+            g_sm83_xip = 1;
+        } else if (strcmp(a, "--tizix-user-sm83") == 0) {
+            opt_sm83 = 1;
+            g_dupcheck_fatal = 1;
         } else if (strcmp(a, "--tizix-user") == 0 || strcmp(a, "-T") == 0) {
             opt_tizix = 1;
             g_dupcheck_fatal = 1;   /* 関数間の同名ローカルはエラー扱い(#31) */
@@ -1647,7 +1659,7 @@ int main(int argc, char *argv[]) {
     }
 
     // -X: アセンブラを標準出力へ出して終了
-    if (opt_X && !opt_tizix) {
+    if (opt_X && !opt_tizix && !opt_sm83) {
         if (opt_ia16) generate_ia16(ast, stdout);
         else if (opt_x86) generate_x86(ast, stdout);
         else         generate_asm(ast, stdout);
@@ -1695,6 +1707,24 @@ int main(int argc, char *argv[]) {
         free(out_filename);
         free(buffer);
         return 1;
+    }
+
+    // --tizix-user-sm83: 生成した .s を SM83 の位置独立コード(基準番地 = BC)へ変換（in-place）
+    if (opt_sm83) {
+        if (tizix_sm83_pre(out_filename) != 0) {
+            fprintf(stderr, "Error: tizix SM83 transform failed on %s\n", out_filename);
+            free(out_filename);
+            free(buffer);
+            return 1;
+        }
+        if (opt_X) {
+            FILE *rf = fopen(out_filename, "r");
+            if (rf) {
+                int c;
+                while ((c = fgetc(rf)) != EOF) fputc(c, stdout);
+                fclose(rf);
+            }
+        }
     }
 
     // --tizix-user: 生成した .s を IY 相対 PIC へ変換（in-place）

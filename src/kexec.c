@@ -381,6 +381,133 @@ unsigned char kload_driver(void)
 {
     return 0;      /* 常駐 DRIVER は無い(コマンドは syscall で直接カーネルへ) */
 }
+#elif defined(ARCH_Z80_GB)
+/* ---- Game Boy (arch/z80-gb): a block is one 8KB bank of the cartridge SRAM, at 0xA000 ----
+ *   The z80 flow (src/kexec.c below) with these differences:
+ *     - every block is at 0xA000; only one is mapped at a time. gb_map(n) maps block n (the scheduler keeps
+ *       the mapping as part of each context, so a preemption in the middle of a load is harmless)
+ *     - a process is one block (blocks are not side by side in the address space)
+ *     - the stacks are in the work RAM (GB_STACK_TOP(n), arch), not in the block
+ *     - the DRIVER is part of the kernel (ROM), there is nothing to load
+ *   Inside the block, as on z80: header 0x00-0x1F, entry 0x20, argv[] at top-0x140, strings at top-0x100. */
+#define PIDTBL   ((volatile unsigned char *)KW_PIDTAB)
+#define SPTBL    ((volatile unsigned int  *)KW_SPTBL)
+#define OUTROUTE ((volatile unsigned char *)KW_OUTROUTE)
+#define GB_BASE  0xA000u
+#define GB_TOP   0x2000u                 /* the size of a block */
+#define GB_STACK_TOP(n) (0xD300u - ((unsigned)(n) - 1u) * 0x200u)   /* 512 bytes each, work RAM */
+
+extern unsigned char gb_mapblk;           /* the block mapped now (arch crt0.s) */
+extern void gb_map(unsigned char blk);
+
+unsigned char kexec_argv(const char *fname, const char *argpack, unsigned char argc)
+{
+    unsigned char n, k, nv, was, pic, xip;
+    UINT br;
+    FIL fp;
+    volatile unsigned *ctx;
+    unsigned pbase, rombank;
+
+    if (f_open(&fp, fname, FA_READ) != FR_OK)
+        return 0xFF;
+    if (f_size(&fp) + 0x140UL > GB_TOP) { f_close(&fp); return 0; }   /* does not fit in a block */
+
+    for (n = PROC_BLK_LO; n < PROC_BLK_HI; n++)
+        if (PIDTBL[n] == 0)
+            break;
+    if (n == PROC_BLK_HI) { f_close(&fp); return 0; }               /* no free block */
+
+    /* argpack is in the caller's block (sh), which is not mapped while the new block is: copy it first */
+    {
+        static char apk[0xF0];
+        unsigned di = 0;
+
+        nv = argc;
+        if (nv > 31) nv = 31;
+        for (k = 0; k < nv; k++) {
+            if (argpack)
+                while (argpack[di] && di < 0xEE) { apk[di] = argpack[di]; di++; }
+            apk[di++] = '\0';
+        }
+        argpack = apk;
+    }
+    was = gb_mapblk;
+    gb_map(n);
+    br = 0;
+    f_read(&fp, (void *)GB_BASE, (UINT)f_size(&fp), &br);
+    f_close(&fp);
+    {
+        volatile unsigned char *dst = (volatile unsigned char *)GB_BASE;
+        pic = (dst[0x13] == 'P');            /* tzcc --tizix-user-sm83: position independent, BC = the base */
+        xip = (dst[0x13] == 'X');            /* --sm83-xip: the code runs from ROM bank dst[0x14]; the file is a 0x20 header
+                                              * and the initial data, which is addressed from BC = GB_BASE + 0x20 */
+        rombank = xip ? dst[0x14] : 1;
+        pbase = xip ? GB_BASE + 0x20 - 0x1000u : GB_BASE;   /* the data is linked at 0x1000 */
+        pic = pic || xip;
+        dst[HDR_IMGTOP]     = (unsigned char)(GB_TOP & 0xFF);
+        dst[HDR_IMGTOP + 1] = (unsigned char)(GB_TOP >> 8);
+        dst[HDR_NBLK]       = 1;
+    }
+    {
+        char     *pool = (char *)(GB_BASE + GB_TOP - 0x100);
+        unsigned *av   = (unsigned *)(GB_BASE + GB_TOP - 0x140);
+        unsigned  di   = 0;
+
+        for (k = 0; k < nv; k++) {
+            av[k] = (unsigned)(pool + di);
+            while (argpack[di] && di < 0xEE) { pool[di] = argpack[di]; di++; }
+            pool[di++] = '\0';
+        }
+        av[nv] = 0;
+    }
+    gb_map(was);
+    ps_note(n, fname, argpack, nv);
+
+    /* first context, popped by the scheduler (crt0.s): the ROM banks, HB_BASE, HB_R1, block to map, hl, de, bc, af, pc */
+    ctx = (volatile unsigned *)(GB_STACK_TOP(n) - 18);
+    ctx[0] = (rombank << 8) | rombank;    /* l = the command's ROM bank (HB_CRB), h = the bank mapped (HB_ROM); 1 = the kernel */
+    ctx[1] = pic ? pbase : 0;             /* HB_BASE: the base address the kernel calls put back into BC */
+    ctx[2] = 0;                           /* HB_R1: the return address a kernel call holds (crt0.s) */
+    ctx[3] = (unsigned)n << 8;            /* a = block */
+    ctx[4] = nv;                          /* hl = argc */
+    ctx[5] = GB_BASE + GB_TOP - 0x140;    /* de = &argv[0] */
+    ctx[6] = pic ? pbase : 1;             /* bc = the base address (position independent) / number of blocks */
+    ctx[7] = 0;                           /* af */
+    ctx[8] = xip ? 0x4000u : GB_BASE + 0x20;   /* pc = entry */
+    SPTBL[n] = (unsigned)ctx;
+    OUTROUTE[n] = 0;
+    PROC_CLEAR_BLOCKED(n);
+    PIDTBL[n] = n;
+    return n;
+}
+
+unsigned char kexec_file(const char *fname, const char *arg)
+{
+    return kexec_argv(fname, arg, (arg && arg[0]) ? 1 : 0);
+}
+
+/* krun_wait: start a child and wait for it (#35), as on z80 */
+unsigned char krun_wait(const char *fname, const char *argpack, unsigned char argc)
+{
+    unsigned char n;
+
+    n = kexec_argv(fname, argpack, argc);
+    if (n == 0 || n == 0xFF)
+        return n;
+    while (PIDTBL[n] != 0) {
+        if (con_break()) {
+            PIDTBL[n] = 0;
+            kputchar('\n'); kputchar('^'); kputchar('C'); kputchar('\n');
+        }
+    }
+    return 1;
+}
+
+unsigned char kload_driver(void)
+{
+    *(volatile unsigned char *)KW_FDINITED = 0;   /* #92: the DRIVER (in ROM) sets its fd table up again */
+    return 0;
+}
 #else
 
 #define PIDTBL  ((volatile unsigned char *)0x8400)   /* pid_tbl[n]  0=free    */

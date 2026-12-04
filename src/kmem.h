@@ -404,6 +404,13 @@
 #elif defined(ARCH_X86_IA16)
 #  define IRQ_OFF()  __asm__ volatile ("cli" ::: "memory")
 #  define IRQ_ON()   __asm__ volatile ("sti" ::: "memory")
+#elif defined(ARCH_Z80_GB)
+   /* Game Boy: the timer interrupt switches every 10ms, but a waiting process (init, sh waiting for a key or for
+    * its foreground job) gives its turn away at once. rst 0x10 = save / pick / restore without a tick
+    * (arch/z80-gb/<device>/crt0.s kyield_entry), as the z80board's call 0x006D. */
+#  define IRQ_OFF()  __asm di __endasm
+#  define IRQ_ON()   __asm ei __endasm
+#  define KYIELD()   __asm rst 0x10 __endasm
 #elif defined(ARCH_Z80BOARD)
    /* #59: 2026-09-19 に PIC GP5(タイマ、Timer0 オーバーフローでトグル。
     * 実測 500us/500us の 1ms 周期)をダイオードで D1(FT245 ~RXF)と
@@ -427,6 +434,95 @@
 #ifndef KYIELD
 #  define KYIELD()                        /* タイマで回るアーキでは不要 */
 #endif
+
+/* ==================================================================
+ * Game Boy (arch/z80-gb, Sharp SM83). The z80 layout of block0 is kept as is and moved up by 0x5000
+ * into the work RAM: 0x830B-0x8FFF -> 0xD30B-0xDFFF (the kernel stack ends at 0xE000). 0x8000-0x9FFF is
+ * VRAM on the Game Boy. The C statics are linked at 0xC000 (below 0xD300, the arch Makefile checks it).
+ * Blocks: block0 = the kernel context (no RAM of its own), blocks 1..4 = the 4 banks of the cartridge
+ * SRAM, each one 8KB at 0xA000 (only one is mapped at a time; the scheduler maps the bank of the block it
+ * switches to). All stacks are in the work RAM, so the kernel may map another bank for a moment.
+ * ================================================================== */
+#if defined(ARCH_Z80_GB)
+#define KW_GB(a)        ((a) + 0x5000)
+#undef  KW_CMDNAME
+#undef  KW_CMDARGS
+#undef  KW_PIDTAB
+#undef  KW_SPTBL
+#undef  KW_CURRENT
+#undef  KW_VTREE
+#undef  KW_NEXTFD
+#undef  KW_OUTROUTE
+#undef  KW_EPOCH_SEC
+#undef  KW_SUB_TICK
+#undef  KW_TICKS
+#undef  KW_BLOCKED
+#undef  KW_WAKEPEND
+#undef  KW_PIPE
+#undef  KW_CONRAW
+#undef  KW_LSDIR
+#undef  KW_SHSTATE
+#undef  KW_DEVFD_KIND
+#undef  KW_DEVFD_SECT
+#undef  KW_CWD
+#undef  KW_PATHS
+#undef  KW_NETCMD
+#undef  KW_NETSTATE
+#undef  KW_NETHOST
+#undef  KW_NETRXH
+#undef  KW_NETRXT
+#undef  KW_NETTXH
+#undef  KW_NETTXT
+#undef  KW_NETRXBUF
+#undef  KW_NETTXBUF
+#undef  KW_STACK_TOP
+#define KW_CMDNAME      KW_GB(0x830B)
+#define KW_CMDARGS      KW_GB(0x838B)
+#define KW_PIDTAB       KW_GB(0x8400)
+#define KW_SPTBL        KW_GB(0x8408)
+#define KW_CURRENT      KW_GB(0x8418)
+#define KW_VTREE        KW_GB(0x8419)
+#define KW_NEXTFD       KW_GB(0x8519)
+#define KW_OUTROUTE     KW_GB(0x851A)
+#define KW_EPOCH_SEC    KW_GB(0x8522)
+#define KW_SUB_TICK     KW_GB(0x8526)
+#define KW_TICKS        KW_GB(0x8527)
+#define KW_BLOCKED      KW_GB(0x8529)
+#define KW_WAKEPEND     KW_GB(0x8531)
+#define KW_PIPE         KW_GB(0x8539)
+#define KW_CONRAW       KW_GB(0x8544)
+#define KW_LSDIR        KW_GB(0x85C2)
+#define KW_FDTABLE      KW_GB(0x8600)   /* the DRIVER's fd_table (user/driver.c) */
+#define KW_FDINITED     KW_GB(0x86F0)
+#define KW_SHSTATE      KW_GB(0x8700)
+#define KW_CWD          KW_GB(0x8920)
+#define KW_PATHS        KW_GB(0x8950)
+#define KW_DEVFD_KIND   KW_GB(0x8C50)
+#define KW_DEVFD_SECT   KW_GB(0x8C58)
+#define KW_NETCMD       KW_GB(0x8C68)
+#define KW_NETSTATE     KW_GB(0x8C69)
+#define KW_NETHOST      KW_GB(0x8C6A)
+#define KW_NETRXH       KW_GB(0x8C92)
+#define KW_NETRXT       KW_GB(0x8C93)
+#define KW_NETTXH       KW_GB(0x8C94)
+#define KW_NETTXT       KW_GB(0x8C95)
+#define KW_NETRXBUF     KW_GB(0x8C96)
+#define KW_NETTXBUF     KW_GB(0x8D16)
+#define KW_STACK_TOP    0xE000
+#undef  PROC_BLOCK_MIN
+#undef  PROC_BLOCK_MAX
+#undef  PROC_BLK_LO
+#undef  PROC_BLK_HI
+#undef  PROC_BLK_N
+#undef  BLOCK_ADDR
+#define PROC_BLOCK_MIN  1
+#define PROC_BLOCK_MAX  4
+#define PROC_BLK_LO     1
+#define PROC_BLK_HI     5
+#define PROC_BLK_N      4
+#define KW_NSLOT        5               /* block0 + 4 SRAM banks */
+#define BLOCK_ADDR(n)   0xA000          /* every block is at 0xA000 (in its own bank) */
+#endif /* ARCH_Z80_GB */
 
 /* ==================================================================
  * x86-ia16: 絶対番地ワークを実 RAM の配列に載せ替える。

@@ -116,14 +116,18 @@ typedef struct {
  *   0x8600-0x86E5  fd_table[6]  (sizeof(fd_entry_t)=37B → 222B)
  *   0x86F0         fd_inited    (マジック 0x5A で初期化済み判定)
  * driver は 0x9000 固定リンクで iy_reg 変換対象外のため、絶対番地アクセスで正。 */
-#define fd_table   ((fd_entry_t *)0x8600)
-#define fd_inited  (*(volatile unsigned char *)0x86F0)
+#ifndef KW_FDTABLE
+#define KW_FDTABLE  0x8600
+#define KW_FDINITED 0x86F0
+#endif
+#define fd_table   ((fd_entry_t *)KW_FDTABLE)
+#define fd_inited  (*(volatile unsigned char *)KW_FDINITED)
 
 /* #32: 生ブロックデバイス fd の種別。fd_table を広げると直後の
  * fd_inited(0x86F0)に当たるので、kmem.h が別枠で確保した帯に置く。
  *   dev_kind[fd] : 0=通常の FAT ファイル / 1=/dev/null / 2=fda / 3=fdb
  * 位置(セクタ番号)はカーネル(src/dev.c の dev_pos[])が fd 番号で持つ。 */
-#define dev_kind   ((volatile unsigned char *)0x8C50)
+#define dev_kind   ((volatile unsigned char *)KW_DEVFD_KIND)
 
 static void fd_init_if_needed(void)
 {
@@ -257,6 +261,9 @@ void *drv_fopen(const char *path, const char *mode) __sdcccall(0)
     if (my_strchr(mode, 'a')) fmode |= 0x13;        /* FA_WRITE | FA_OPEN_APPEND | FA_READ */
     if (my_strchr(mode, '+')) fmode |= (0x01 | 0x02);
     if (fmode == 0) return 0;
+#if FF_FS_READONLY
+    if (fmode & 0x02) return 0;     /* FA_WRITE: a ROM disk. FatFs would open it read-only and say yes (vi: " saved") */
+#endif
 
     int fd = drv_open(path, fmode);
     if (fd < 0) return 0;

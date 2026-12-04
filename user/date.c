@@ -31,7 +31,11 @@ static unsigned long read_epoch(void)
 
 #else
 
+#if defined(ARCH_Z80_GB)
+#define EPOCH_ADDR  ((volatile unsigned long *)0xD522)   /* Game Boy: the z80 address + 0x5000 (src/kmem.h) */
+#else
 #define EPOCH_ADDR  ((volatile unsigned long *)0x8522)
+#endif
 
 static unsigned long read_epoch(void)
 {

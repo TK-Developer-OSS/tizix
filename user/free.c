@@ -179,9 +179,18 @@ int main(int argc, char **argv)
  *           関数間で同名ローカル禁止。
  * ------------------------------------------------------------------ */
 
+#if defined(ARCH_Z80_GB)
+/* Game Boy: blocks 1..4 are the 4 banks (8KB) of the cartridge SRAM; the table moved up by 0x5000 (src/kmem.h) */
+#define KW_PIDTAB    0xD400
+#define BLK_LO       1
+#define BLK_HI       5
+#define BLK_TITLE    "blocks 1-4: 4 x 8KB = 32KB\n"
+#else
 #define KW_PIDTAB    0x8400
 #define BLK_LO       2
 #define BLK_HI       8
+#define BLK_TITLE    "blocks 2-7: 6 x 4KB = 24KB\n"
+#endif
 #define PID_PIPEBUF  0xFC
 #define PID_BAD      0xFB
 
@@ -191,6 +200,9 @@ static void kb(unsigned char kb_n)
 
     kb_v = kb_n + kb_n;
     kb_v = kb_v + kb_v;               /* ×4 = KB */
+#if defined(ARCH_Z80_GB)
+    kb_v = kb_v + kb_v;               /* ×8 (Game Boy) */
+#endif
     prs(" (");
     prnum(kb_v);
     prs("KB)");
@@ -223,7 +235,7 @@ int main(int argc, char **argv)
         }
     }
 
-    prs("blocks 2-7: 6 x 4KB = 24KB\n");
+    prs(BLK_TITLE);
     prs("used ");
     prnum(fr_used);
     kb(fr_used);

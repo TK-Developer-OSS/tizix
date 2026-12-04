@@ -37,14 +37,19 @@
  *   z80: 下の既定(数値番地を直接読み書き。iy_reg 素通し)。
  *   gcc 系(m68k-mega / esp32-wroom-32e): shvec.h の gcc 側が syscall 版と static 領域で
  *   先に定義する(カーネルの kwork 番地はリンク時にしか決まらないため)。 */
+#if defined(ARCH_Z80_GB)
+#define KWA(a)     ((a) + 0x5000)   /* Game Boy: the z80 block0 area moved up into the work RAM (src/kmem.h) */
+#else
+#define KWA(a)     (a)
+#endif
 #ifndef SH_STATE
-#define SH_STATE   0x8700           /* kmem.h KW_SHSTATE と一致必須。DRIVER fd_table
+#define SH_STATE   KWA(0x8700)      /* kmem.h KW_SHSTATE と一致必須。DRIVER fd_table
                                     * (0x8600-0x86F0)より上。 */
 #endif
 
 #ifndef SH_PID
-#define PIDTBL    ((volatile unsigned char *)0x8400)   /* pid_tbl[block] 0=free */
-#define OUTROUTE  ((volatile unsigned char *)0x851A)   /* out_route[block]      */
+#define PIDTBL    ((volatile unsigned char *)KWA(0x8400))   /* pid_tbl[block] 0=free */
+#define OUTROUTE  ((volatile unsigned char *)KWA(0x851A))   /* out_route[block]      */
 #define SH_PID(n)          (PIDTBL[n])                 /* 0 = 終了済み      */
 #define SH_KILL(n)         (PIDTBL[n] = 0)
 #define SH_ROUTE(n, r)     (OUTROUTE[n] = (r))
