@@ -24,6 +24,20 @@ BLK ST CMD ARGS
 ```
 (`a` is a little test program that keeps printing `A` in the background. We left its output out.)
 
+## Why tizix exists
+
+It started with a homebrew Z80 board. Moved by the romance of [FUZIX](https://github.com/EtchedPixels/FUZIX), I was wire-wrapping one together from what little information I could find: a Toshiba Z80 at 8MHz, a 32KB EEPROM in a ZIF socket, 32KB of SRAM, an FT245 USB serial module and an SD card on a second board.
+
+<img src="arch/z80board/board.jpg" width="800" height="388" alt="The homebrew Z80 board, wire-wrapped: the Z80, the 32KB EEPROM in a ZIF socket, the SRAM on an adapter and the FT245 module, with the SD card board beside it">
+
+I had already written the first boot loader (stage 1 and stage 1.5) and the SD card reader by hand, with [FatFs](http://elm-chan.org/fsw/ff/) on top for the file system, and the board was ready for a real system. Then, just as it came time to make the ROM, I found that FUZIX would not fit. It is made for machines with far more than 64KB of RAM and bank switching (z80pack's cpmsim gives it 512KB), and my board had 32KB of ROM and 32KB of RAM. I had built the whole board without reading the docs properly. Entirely my own fault. That hit hard.
+
+So I started thinking about how to do it in 32KB, and that turned into "I'll build it myself." The first code of the system itself came from Google's AI Mode (Gemini) in its early days, asked through the web chat, and that went into stage 2 on the SD card. Getting commands to run anywhere in memory through the IY register, and squeezing a real `vi` into 12KB, took the longest. AI wrote much of the code, but I forgot to eat and sleep giving it directions.
+
+The need was right there.
+
+That board is `z80board` in the table below, and it is still on my desk. The board that was too small for FUZIX now boots a preemptive multitasking UNIX of its own from that 32KB ROM: a shell with pipes, jobs in the background, and `vi` editing files on the SD card, all in 32KB of RAM. Everything else here, the other CPUs and machines, our own C compiler, the AI-driven workflow, grew out of that one board.
+
 ## What it does
 
 - **Real multitasking.** A timer interrupt switches between processes. Run things in the background with `cmd &`, check them with `ps`, stop them with `kill`, and hit Ctrl+C to stop whatever's in the foreground.
