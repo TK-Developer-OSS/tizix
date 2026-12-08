@@ -460,6 +460,7 @@ static int exec_external(const char *cmd, const char *argpack, unsigned char arg
     return 1;
 }
 
+#ifndef SH_PIPE_FILE
 /* A | B(両側外部)をカーネルパイプで繋ぐ。#27: 起動・結線・監視は
  *   カーネル(krun_pipe)へ移設。sh は結果コードを見てメッセージを出すだけ。
  *   戻り 1=out of memory / 2=ovf(4KB 超で打ち切り) / 3=Ctrl+C。 */
@@ -478,6 +479,7 @@ static void run_kpipe(const char *cw, const char *apw, unsigned char apwn,
                                                      * 以前は rc==1 と同じ "out of memory" で原因が分からなかった */
     else if (rc == 3) say_ctrlc();
 }
+#endif
 
 /* ================================================================== */
 /* split: str を cmd と arg(残り一本)に分割(in-place)                  */
@@ -493,7 +495,7 @@ static void split_cmd_arg(char *str, char **cmd, char **arg)
     if (*p) { *p++ = 0; while (*p == ' ') p++; }
     *arg = p;
     e = p + strlen(p);
-    while (e > p && e[-1] == ' ')
+    while (e > p && *(e - 1) == ' ')       /* not e[-1]: SDCC's mos6502 reads e[1] for it */
         *--e = 0;
 }
 
@@ -556,7 +558,7 @@ static unsigned char run_one(const char *cmd, const char *arg,
     return r;
 }
 
-#ifdef TZ_SYSCALL
+#if defined(TZ_SYSCALL) || defined(SH_PIPE_FILE)
 /* A | B | C ...: the kernel pipe joins one pair only, so a longer line runs stage after stage through two temporary files
  * (the way a pipe with a builtin side does). stage = the first stage, next = the rest after its '|'. */
 static void run_chain(struct sh_state *S, char *stage, char *next)
@@ -606,11 +608,11 @@ static unsigned char dispatch_line(struct sh_state *S)
     /* 末尾 "&" を剥がす(背景実行) */
     bg = 0;
     p = S->line + strlen(S->line);
-    while (p > S->line && p[-1] == ' ') *--p = 0;
-    if (p > S->line && p[-1] == '&') {
+    while (p > S->line && *(p - 1) == ' ') *--p = 0;
+    if (p > S->line && *(p - 1) == '&') {
         *--p = 0;
         bg = 1;
-        while (p > S->line && p[-1] == ' ') *--p = 0;
+        while (p > S->line && *(p - 1) == ' ') *--p = 0;
     }
 
     /* パイプ "|" 検出(最初の 1 個) */
@@ -620,7 +622,7 @@ static unsigned char dispatch_line(struct sh_state *S)
         while (*pipe_rhs == ' ') pipe_rhs++;
     }
 
-#ifdef TZ_SYSCALL
+#if defined(TZ_SYSCALL) || defined(SH_PIPE_FILE)
     if (pipe_rhs && *pipe_rhs && strchr(pipe_rhs, '|')) {
         run_chain(S, S->line, pipe_rhs);
         return BUILTIN_NONE;
@@ -640,10 +642,13 @@ static unsigned char dispatch_line(struct sh_state *S)
         }
 
         /* 両側とも外部 → カーネルパイプ。片側でも builtin なら一時ファイル。 */
+#ifndef SH_PIPE_FILE     /* SH_PIPE_FILE: no block is left for the kernel pipe's buffer (NES: sh + A + B fill the
+                          * three banks), so every pipe goes through the temporary file below */
         if (!builtin_is(cmd) && !builtin_is(cmd2)) {
             run_kpipe(cmd, S->argpackL, S->nargpL, cmd2, S->argpack, S->nargp);
             return BUILTIN_NONE;
         }
+#endif
 
         /* 片側 builtin: tmp.pip 経由(従来方式)。左辺 → tmp.pip → 右辺。 */
         if (redir_begin("tmp.pip", 0) != 0) return BUILTIN_NONE;

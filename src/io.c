@@ -46,7 +46,11 @@
 /* 出力リダイレクト: 関数ポインタは使わない(間接呼び出しが iy を汚し、
  * 外部コマンドの iy=base を壊すため)。フラグ + 直接 call にする。 */
 extern int redir_sink(int c);      /* fatcmd.c: ファイルへ 1 バイト書く */
+#if defined(ARCH_M6502_NES)
+unsigned char redir_on = 0;            /* arch/m6502/nes/crt0.s drv_putc reads it */
+#else
 static unsigned char redir_on = 0;
+#endif
 void redir_enable(unsigned char on) { redir_on = on; }
 
 /* per-block 出力ルート表(kmem.h の KW_OUTROUTE)。KW_CURRENT で引く。

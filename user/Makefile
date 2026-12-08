@@ -81,7 +81,7 @@ CRT0     := crt0cmd
 #   wifi は z80board 専用(ESP-WROOM-02 へ AT コマンドを 1 行通すだけの小物。
 #   cpmsim の port 50/51 には AT パーサが居ないので z80pack では意味が無い)。
 COMMANDS := hello a b date_dbg rx cp_dbg test1 t2 blk wak ptx prx sh telnet net nettest tzftp atcli ntpdate \
-            $(if $(filter z80board z80-ti84plus,$(ARCH)),wifi)
+            $(if $(filter z80board,$(ARCH)),wifi)
 BINS := $(addprefix $(OBJ)/,$(addsuffix .bin,$(COMMANDS)))
 
 # ---- コマンド側リンクライブラリ（driver 常駐に依存しない純粋関数）----
@@ -259,6 +259,8 @@ $(OBJ)/telnet.ihx: $(OBJ)/$(CRT0).rel $(OBJ)/telnet.rel $(OBJ)/netcli.rel $(OBJ)
 #    丸ごと差し替える」流儀。共有 user/*.c 側に #ifdef を増やさない。)
 ifeq ($(ARCH),z80board)
 NETOBJS := $(OBJ)/netesp.rel $(OBJ)/espuart.rel $(OBJ)/string.rel $(OBJ)/stdlib.rel
+# the ESP programs are for z80board only: they (and NETCMD_ATCMD in src/kmem.h) want ARCH_Z80BOARD
+$(OBJ)/netesp.rel $(OBJ)/wifi.rel: CFLAGS_CMD += -DARCH_Z80BOARD
 
 # espuart.s は arch 固有なので arch/z80board/ に置く(手書き PIC。iy_reg は通さない)
 $(OBJ)/espuart.rel: ../arch/$(ARCH)/espuart.s | $(OBJ)

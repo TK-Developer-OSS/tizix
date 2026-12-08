@@ -1,0 +1,15 @@
+# What a command may use of the ROM: tools/ksyms.py makes user/ksyms.s of these and their parameter cells.
+# A name of C (the leading _ is added), * = any text.
+u_*
+drv_printf drv_puts drv_putc drv_getc
+kexit
+# the string functions and stdlib (user/string.c, user/stdlib.c): they work on the command's memory
+strlen strcpy strncpy strcat strcmp strncmp strchr strrchr strstr memset memcpy memcmp
+atoi atol abs labs rand srand itoa
+# the rest of the commands' runtime (rt.c)
+prs prnum prnuml getbase peek poke peekw pokew absmove absmovd absscan absrscan callovl getxbase getxsize
+memmove memchr strncat
+isdigit isupper islower isalpha isalnum isspace isxdigit isprint isgraph iscntrl ispunct toupper tolower
+# SDCC's temporaries, shared with the kernel, and its helpers that the kernel happens to have
+REGTEMP DPTR
+_*

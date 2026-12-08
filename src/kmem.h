@@ -298,7 +298,9 @@
 #define NETCMD_NONE     0
 #define NETCMD_CONNECT  1
 #define NETCMD_CLOSE    2
+#if defined(ARCH_Z80BOARD)
 #define NETCMD_ATCMD    3               /* z80board のみ(TX リング = AT 行) */
+#endif
 #define NETSTATE_IDLE   0
 #define NETSTATE_CONNECTED 2
 #define NETSTATE_ERROR  3
@@ -404,6 +406,15 @@
 #elif defined(ARCH_X86_IA16)
 #  define IRQ_OFF()  __asm__ volatile ("cli" ::: "memory")
 #  define IRQ_ON()   __asm__ volatile ("sti" ::: "memory")
+#elif defined(ARCH_M6502_NES)
+   /* NES: the tick is the NMI (60Hz), which sei does not hold off: IRQ_OFF only keeps the cartridge's IRQ out.
+    * The scheduler switches from the NMI only while a process runs its own code, never inside the kernel
+    * (the kernel's C keeps its locals in a compiled stack, arch/m6502/nes/tools/cstack.py), so the short
+    * critical sections of the kernel are safe as they are. KYIELD = the kernel's own "give the turn away"
+    * (arch/m6502/nes/crt0.s kyield). */
+#  define IRQ_OFF()  __asm sei __endasm
+#  define IRQ_ON()   __asm cli __endasm
+#  define KYIELD()   __asm jsr kyield __endasm
 #elif defined(ARCH_Z80_GB)
    /* Game Boy: the timer interrupt switches every 10ms, but a waiting process (init, sh waiting for a key or for
     * its foreground job) gives its turn away at once. rst 0x10 = save / pick / restore without a tick
@@ -523,6 +534,106 @@
 #define KW_NSLOT        5               /* block0 + 4 SRAM banks */
 #define BLOCK_ADDR(n)   0xA000          /* every block is at 0xA000 (in its own bank) */
 #endif /* ARCH_Z80_GB */
+
+/* ==================================================================
+ * NES / Famicom (arch/m6502/nes, 6502). The cartridge: PRG ROM 0x8000-0xFFFF, one 62256 as 4 banks of
+ * 8KB at 0x6000 (only one is mapped at a time), the console's own 2KB at 0x0000-0x07FF.
+ *   - What the NMI and the scheduler touch is in the console's RAM (always there, whatever bank is mapped):
+ *     0x0780-0x07BF.
+ *   - The rest of the z80 layout of block0 is kept as is and moved to bank 0: 0x830B-0x8FFF -> 0x630B-0x6FFF.
+ *     Bank 0 is the kernel's; it is mapped while the kernel runs.
+ *   - Blocks 1..3 = banks 1..3, one process each, every one at 0x6000.
+ * The C statics are linked into the console's RAM from 0x0200 (the arch Makefile checks the end).
+ * ================================================================== */
+#if defined(ARCH_M6502_NES)
+#define KW_NES(a)       ((a) - 0x2000)
+#undef  KW_CMDNAME
+#undef  KW_CMDARGS
+#undef  KW_PIDTAB
+#undef  KW_SPTBL
+#undef  KW_CURRENT
+#undef  KW_VTREE
+#undef  KW_NEXTFD
+#undef  KW_OUTROUTE
+#undef  KW_EPOCH_SEC
+#undef  KW_SUB_TICK
+#undef  KW_TICKS
+#undef  KW_BLOCKED
+#undef  KW_WAKEPEND
+#undef  KW_PIPE
+#undef  KW_CONRAW
+#undef  KW_LSDIR
+#undef  KW_SHSTATE
+#undef  KW_DEVFD_KIND
+#undef  KW_DEVFD_SECT
+#undef  KW_CWD
+#undef  KW_PATHS
+#undef  KW_NETCMD
+#undef  KW_NETSTATE
+#undef  KW_NETHOST
+#undef  KW_NETRXH
+#undef  KW_NETRXT
+#undef  KW_NETTXH
+#undef  KW_NETTXT
+#undef  KW_NETRXBUF
+#undef  KW_NETTXBUF
+#undef  KW_STACK_TOP
+/* in the console's RAM (crt0.s has the same addresses) */
+#define KW_PIDTAB       0x0780
+#define KW_SPTBL        0x0788
+#define KW_CURRENT      0x0798
+#define KW_OUTROUTE     0x0799
+#define KW_EPOCH_SEC    0x07A1
+#define KW_SUB_TICK     0x07A5
+#define KW_TICKS        0x07A6
+#define KW_BLOCKED      0x07A8
+#define KW_WAKEPEND     0x07B0
+#define KW_CONRAW       0x07B8
+#define KW_NEXTFD       0x07B9
+/* in bank 0 */
+#define KW_CMDNAME      KW_NES(0x830B)
+#define KW_CMDARGS      KW_NES(0x838B)
+#define KW_VTREE        KW_NES(0x8419)
+#define KW_PIPE         KW_NES(0x8539)
+#define KW_LSDIR        KW_NES(0x85C2)
+#define KW_FDTABLE      KW_NES(0x8600)
+#define KW_FDINITED     KW_NES(0x86F0)
+#define KW_SHSTATE      KW_NES(0x8700)
+#define KW_CWD          KW_NES(0x8920)
+#define KW_PATHS        KW_NES(0x8950)
+#define KW_DEVFD_KIND   KW_NES(0x8C50)
+#define KW_DEVFD_SECT   KW_NES(0x8C58)
+#define KW_NETCMD       KW_NES(0x8C68)
+#define KW_NETSTATE     KW_NES(0x8C69)
+#define KW_NETHOST      KW_NES(0x8C6A)
+#define KW_NETRXH       KW_NES(0x8C92)
+#define KW_NETRXT       KW_NES(0x8C93)
+#define KW_NETTXH       KW_NES(0x8C94)
+#define KW_NETTXT       KW_NES(0x8C95)
+#define KW_NETRXBUF     KW_NES(0x8C96)
+#define KW_NETTXBUF     KW_NES(0x8D16)
+#define KW_STACK_TOP    0x0200          /* the 6502 stack is the page at 0x0100 */
+/* bank 0, the parts the z80 layout leaves free: what a task keeps while it waits (arch crt0.s kyield, 4 x 160
+ * bytes), and the strings a command hands to the kernel (arch gate.c: copied here through nes_bridge) */
+#define KW_CTX          0x6000
+#define KW_GSTR1        0x6280          /* 128 bytes: a path */
+#define KW_GSTR2        0x6D98          /* 240 bytes: arguments */
+#define KW_GSTR3        0x6E88          /* 128 bytes: a second path */
+#define NES_BRIDGE      32              /* nes_bridge[], in the console's RAM: seen with any bank mapped */
+#undef  PROC_BLOCK_MIN
+#undef  PROC_BLOCK_MAX
+#undef  PROC_BLK_LO
+#undef  PROC_BLK_HI
+#undef  PROC_BLK_N
+#undef  BLOCK_ADDR
+#define PROC_BLOCK_MIN  1
+#define PROC_BLOCK_MAX  3
+#define PROC_BLK_LO     1
+#define PROC_BLK_HI     4
+#define PROC_BLK_N      3
+#define KW_NSLOT        4               /* block0 (the kernel's bank) + 3 banks */
+#define BLOCK_ADDR(n)   0x6000          /* every block is at 0x6000 (in its own bank) */
+#endif /* ARCH_M6502_NES */
 
 /* ==================================================================
  * x86-ia16: 絶対番地ワークを実 RAM の配列に載せ替える。

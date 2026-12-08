@@ -39,7 +39,9 @@
  *   そのうち上端 1536B はスタック + argv、さらに 272B は undo の記録(#39)なので
  *   実効な本文は 2288B。 */
 #define YANK_MAX 96         /* dd / yy が持てる 1 行の上限(実寸に合わせて縮小)*/
-#define VI_STACK_RESERVE 1536  /* 追加ブロックの上端に残すスタック + argv 用の余白 */
+#ifndef VI_STACK_RESERVE    /* a port whose stack is not in the extra block sets its own (NES: 0) */
+#define VI_STACK_RESERVE 1536  /* room left at the top of the extra block for the stack and argv */
+#endif
 #define NAME_MAX 40        /* 8.3 + パスに十分。実寸に詰めてある */
 #ifndef TROWS
 #define TROWS    23         /* 本文の表示行数 */

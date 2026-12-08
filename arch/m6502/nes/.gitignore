@@ -1,0 +1,3 @@
+tizix.nes
+# a source file: crt0.s's calls into C, read by tools/cstack.py (the top .gitignore leaves out *.asm)
+!cscalls.asm

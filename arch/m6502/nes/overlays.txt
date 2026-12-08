@@ -1,0 +1,42 @@
+# The overlays of the kernel (tools/ovl.py): what leaves the PRG ROM for the CHR ROM. One overlay is in the
+# slot (4KB of the cartridge RAM) at a time; reading one takes its size / 144 frames.
+#
+# The rule: all of FatFs lives in the CHR ROM, one overlay for each kind of operation and a few for what they
+# share; the PRG ROM has only the entries. Everything that is not FatFs is in the PRG ROM: the kernel, the
+# system calls, the libc. Speed is not asked of this system.
+#
+# small things every overlay uses: each overlay has its own copy (no other overlay is read to call them)
+*: ld_16 ld_32 st_16 st_32 ld_clust st_clust dbc_1st dbc_2nd validate
+# mounting
+boot: mount_volume@fs->fs_type=0; check_fs find_volume
+# what else runs once at the start, and the check every call starts with
+init: f_mount disk_initialize vfs_init get_ldnumber mount_volume
+# opening a file
+open: f_open
+# shared: a path, name by name
+path: follow_path create_name
+# shared: stepping through a directory. It looks at the sector window for every entry: with its own copy of
+# the window's functions a search does not read the overlay "read" once an entry.
+dirstep: dir_find dir_sdi dir_next +move_window +sync_window
+# shared: a new or a removed entry of a directory
+dirnew: dir_register dir_alloc dir_clear dir_remove
+# a directory as a file: opening and closing it
+diropen: f_opendir f_closedir
+# reading a file, with the sector window it reads through (the other overlays come here for the window)
+read: f_read clst2sect move_window sync_window
+# reading a directory
+dirread: f_readdir dir_read get_fileinfo
+# writing a file
+write: f_write
+# shared: an entry of the FAT
+fat: get_fat put_fat
+# shared: a longer or a shorter cluster chain
+chain: create_chain remove_chain
+# moving in a file
+seek: f_lseek
+# closing a file
+close: f_close f_sync sync_fs
+# names: rename, mkdir, unlink, truncate, stat
+names: f_rename f_mkdir f_unlink f_truncate f_stat
+# the free space
+free: f_getfree

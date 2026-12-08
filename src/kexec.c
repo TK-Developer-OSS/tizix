@@ -508,6 +508,160 @@ unsigned char kload_driver(void)
     *(volatile unsigned char *)KW_FDINITED = 0;   /* #92: the DRIVER (in ROM) sets its fd table up again */
     return 0;
 }
+#elif defined(ARCH_M6502_NES)
+/* ---- NES (arch/m6502/nes): a block is one 8KB bank of the cartridge RAM, at 0x6000 ----
+ *   As on the Game Boy, with these differences:
+ *     - the kernel's own bank (0) is at the same address, and FatFs runs from it (the overlay slot): the kernel
+ *       never sees a command's memory. What goes into the new bank passes through nes_bridge (console RAM),
+ *       32 bytes at a time
+ *     - every task has 64 bytes of the 6502's stack page (arch crt0.s); the first context is put there
+ *     - argv[] and its strings take only what they need, at the top of the block: a block is small, and the
+ *       shell fills its own. The command's header says where its memory ends (0x10, its crt0cmd.s).
+ *   Inside the block: header 0x00-0x1F, entry 0x20 (A = argc, X / Y = the address of argv[]). */
+#define PIDTBL   ((volatile unsigned char *)KW_PIDTAB)
+#define SPTBL    ((volatile unsigned int  *)KW_SPTBL)
+#define OUTROUTE ((volatile unsigned char *)KW_OUTROUTE)
+#define HDR_MEMEND 0x10                  /* the end of the command's memory (code, data, statics) */
+#define HDR_ARGV   0x12                  /* the kernel writes the address of argv[] here */
+#define NES_BASE 0x6000u
+#define NES_TOP  0x2000u                 /* the size of a block */
+#define NES_STACK ((volatile unsigned char *)0x0100)    /* the 6502's stack page: 64 bytes for each task */
+
+extern void gb_poke(unsigned char blk, unsigned addr, unsigned char v);
+extern void nes_bput(unsigned char blk, unsigned addr, unsigned char n);   /* nes_bridge -> a bank (arch crt0.s) */
+extern unsigned char nes_bridge[NES_BRIDGE];
+extern void nes_ovc_drop(unsigned char blk);
+
+/* The parts of kexec_argv are functions of their own, so that the memory of one is free again for the next
+ * (the locals are static, arch tools/cstack.py). */
+static FIL nes_fp;
+static unsigned nes_memend;              /* of the command being loaded */
+
+/* the file into the block; 0 = it does not fit */
+static unsigned char nes_load(unsigned char n)
+{
+    UINT br;
+    unsigned dst = NES_BASE;
+
+    if (f_size(&nes_fp) > NES_TOP)
+        return 0;
+    nes_memend = 0;
+    do {
+        br = 0;
+        f_read(&nes_fp, nes_bridge, NES_BRIDGE, &br);
+        if (dst == NES_BASE)
+            nes_memend = nes_bridge[HDR_MEMEND] | ((unsigned)nes_bridge[HDR_MEMEND + 1] << 8);
+        nes_bput(n, dst, (unsigned char)br);
+        dst += br;
+    } while (br == NES_BRIDGE);
+    if (nes_memend < dst)
+        nes_memend = dst;
+    gb_poke(n, NES_BASE + HDR_IMGTOP, (unsigned char)(NES_TOP & 0xFF));
+    gb_poke(n, NES_BASE + HDR_IMGTOP + 1, (unsigned char)(NES_TOP >> 8));
+    gb_poke(n, NES_BASE + HDR_NBLK, 1);
+    return 1;
+}
+
+/* argv[] and its strings at the top of the block (argpack is in the kernel's bank or in the ROM): the strings
+ * end at the top, argv[] is below them. Returns the address of argv[], 0 = no room above the command's memory. */
+static unsigned nes_args(unsigned char n, const char *argpack, unsigned char nv)
+{
+    unsigned char k;
+    unsigned len = 0, av, str, i;
+
+    for (k = 0; k < nv && argpack; k++) {
+        while (argpack[len])
+            len++;
+        len++;
+    }
+    str = NES_BASE + NES_TOP - len;
+    av = str - 2u * (nv + 1u);
+    if (av < nes_memend)
+        return 0;
+    for (i = 0; i < len; i++)
+        gb_poke(n, str + i, argpack[i]);
+    i = 0;
+    for (k = 0; k < nv; k++) {
+        gb_poke(n, av + 2u * k, (unsigned char)((str + i) & 0xFF));
+        gb_poke(n, av + 2u * k + 1, (unsigned char)((str + i) >> 8));
+        while (argpack && argpack[i])
+            i++;
+        i++;
+    }
+    gb_poke(n, av + 2u * nv, 0);
+    gb_poke(n, av + 2u * nv + 1, 0);
+    /* the command may use its memory up to here (arch rt.c getxsize) */
+    gb_poke(n, NES_BASE + HDR_ARGV, (unsigned char)(av & 0xFF));
+    gb_poke(n, NES_BASE + HDR_ARGV + 1, (unsigned char)(av >> 8));
+    return av;
+}
+
+unsigned char kexec_argv(const char *fname, const char *argpack, unsigned char argc)
+{
+    unsigned char n, top;
+    unsigned av;
+
+    if (f_open(&nes_fp, fname, FA_READ) != FR_OK)
+        return 0xFF;
+    for (n = PROC_BLK_LO; n < PROC_BLK_HI; n++)
+        if (PIDTBL[n] == 0)
+            break;
+    if (n < PROC_BLK_HI)
+        nes_ovc_drop(n);                        /* arch crt0.s: the overlays kept in that bank are gone */
+    if (n == PROC_BLK_HI || !nes_load(n)) {     /* no free block / the file does not fit in one */
+        f_close(&nes_fp);
+        return 0;
+    }
+    f_close(&nes_fp);
+    if (argc > 31) argc = 31;
+    av = nes_args(n, argpack, argc);
+    if (!av)
+        return 0;
+    ps_note(n, fname, argpack, argc);
+
+    /* the first context, as kyield leaves one (arch crt0.s): it "returns" to the entry */
+    top = (unsigned char)(0xFF - n * 64);
+    NES_STACK[top]     = (unsigned char)((NES_BASE + 0x20 - 1) >> 8);
+    NES_STACK[top - 1] = (unsigned char)((NES_BASE + 0x20 - 1) & 0xFF);
+    NES_STACK[top - 2] = 0;                       /* P */
+    NES_STACK[top - 3] = argc;                    /* A */
+    NES_STACK[top - 4] = (unsigned char)(av & 0xFF);   /* X */
+    NES_STACK[top - 5] = (unsigned char)(av >> 8);     /* Y */
+    NES_STACK[top - 6] = n;                       /* the bank mapped: its own */
+    SPTBL[n] = top - 7;
+    OUTROUTE[n] = 0;
+    PROC_CLEAR_BLOCKED(n);
+    PIDTBL[n] = n;
+    return n;
+}
+
+unsigned char kexec_file(const char *fname, const char *arg)
+{
+    return kexec_argv(fname, arg, (arg && arg[0]) ? 1 : 0);
+}
+
+/* krun_wait: start a child and wait for it (#35), as on z80 */
+unsigned char krun_wait(const char *fname, const char *argpack, unsigned char argc)
+{
+    unsigned char n;
+
+    n = kexec_argv(fname, argpack, argc);
+    if (n == 0 || n == 0xFF)
+        return n;
+    while (PIDTBL[n] != 0) {
+        if (con_break()) {
+            PIDTBL[n] = 0;
+            kputchar('\n'); kputchar('^'); kputchar('C'); kputchar('\n');
+        }
+    }
+    return 1;
+}
+
+unsigned char kload_driver(void)
+{
+    *(volatile unsigned char *)KW_FDINITED = 0;   /* the DRIVER (in ROM) sets its fd table up again */
+    return 0;
+}
 #else
 
 #define PIDTBL  ((volatile unsigned char *)0x8400)   /* pid_tbl[n]  0=free    */

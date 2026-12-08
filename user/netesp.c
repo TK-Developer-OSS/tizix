@@ -35,6 +35,9 @@
 #include "string.h"
 #include "stdlib.h"
 #include "kmem.h"
+#if !defined(ARCH_Z80BOARD)
+#error "the ESP-WROOM-02 network is for z80board only (ARCH_Z80BOARD)"
+#endif
 #include "espuart.h"
 
 extern unsigned int getticks(void);

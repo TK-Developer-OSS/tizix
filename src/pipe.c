@@ -60,13 +60,15 @@ static volatile unsigned char x86_pipebuf[BUFCAP];
 #define P     ((volatile struct kpipe *)KW_PIPE)
 #define PBUF(pp) ((volatile unsigned char *)BLOCK_ADDR((pp)->bufblk))   /* #82: z80 = RAM_BASE + n*4KB / PLAT_FLAT32 = plat.h の PLAT_SLOT_ADDR(n) */
 #endif
-#if defined(ARCH_Z80_GB)
+#if defined(ARCH_Z80_GB) || defined(ARCH_M6502_NES)
 /* Game Boy: the buffer block is another bank of the cartridge SRAM, all of them at 0xA000. These map
- * that bank for one byte and map the caller's bank back (arch/z80-gb/<device>/crt0.s). */
+ * that bank for one byte and map the caller's bank back (arch/z80-gb/<device>/crt0.s).
+ * NES: the same with the banks of the cartridge RAM at 0x6000 (arch/m6502/nes/crt0.s has the two functions
+ * under the same names). */
 extern unsigned char gb_peek(unsigned char blk, unsigned addr);
 extern void gb_poke(unsigned char blk, unsigned addr, unsigned char v);
-#define PBUF_RD(i)    gb_peek(P->bufblk, 0xA000u + (i))
-#define PBUF_WR(i, c) gb_poke(P->bufblk, 0xA000u + (i), (c))
+#define PBUF_RD(i)    gb_peek(P->bufblk, (unsigned)BLOCK_ADDR(0) + (i))
+#define PBUF_WR(i, c) gb_poke(P->bufblk, (unsigned)BLOCK_ADDR(0) + (i), (c))
 #define PT_RD(i)      PBUF_RD(i)
 #else
 #define PBUF_RD(i)    (PBUF(P)[i])
@@ -190,7 +192,7 @@ int pipe_getc(void) __sdcccall(0)
  *   "needs FILE or pipe" を出す)。総量 4KB 超なら先頭 4KB 分の末尾 want 行。 */
 unsigned int pipe_tail(unsigned want) __sdcccall(0)   /* unsigned int: HL fully defined for tzcc callers that read HL */
 {
-#if !defined(ARCH_Z80_GB)
+#if !defined(ARCH_Z80_GB) && !defined(ARCH_M6502_NES)
     volatile unsigned char *b;
 #endif
     unsigned n, i, start, end, nl;
@@ -204,7 +206,7 @@ unsigned int pipe_tail(unsigned want) __sdcccall(0)   /* unsigned int: HL fully 
         proc_block();
     }
     n = P->tail;
-#if !defined(ARCH_Z80_GB)
+#if !defined(ARCH_Z80_GB) && !defined(ARCH_M6502_NES)
     b = PBUF(P);
 #endif
     IRQ_ON();
@@ -251,6 +253,8 @@ void pipe_note_exit(unsigned char blk) __sdcccall(0)
     }
 }
 
+#if !defined(ARCH_M6502_NES)   /* NES: the cartridge RAM has 3 banks for processes: the shell, two commands and
+                                * the pipe's buffer do not fit. Pipes are an open point of that port. */
 /* ================================================================== */
 /* krun_pipe - A | B の結線・監視(#27 で sh から移設)                  */
 /* ================================================================== */
@@ -343,4 +347,5 @@ unsigned char krun_pipe(const char *ln, const char *lp, unsigned char lc,
     pipe_teardown();
     return ret;
 }
+#endif /* !ARCH_M6502_NES */
 #endif

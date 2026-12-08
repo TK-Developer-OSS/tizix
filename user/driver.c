@@ -77,6 +77,12 @@ __sfr __at 0x00 CONSTAT;
 
 static int drv_getc_wrapper(void *fp);
 
+#if defined(ARCH_M6502_NES)
+/* NES: the tasks only change where the kernel gives its turn away (arch/m6502/nes/crt0.s kyield), never in the
+ * middle of these functions: the di / ei below (Z80 instructions) are not needed. */
+#define __asm__(x)
+#endif
+
 /* ---- driver 内部専用の簡易文字列関数（libc非依存 / static） ----
  *   公開版は user/string.c へ移設済み。ここは drv_fopen / drv_fputs が使う分だけ。 */
 static unsigned int my_strlen(const char *s)
@@ -418,8 +424,15 @@ int drv_fflush(void *fp) __sdcccall(0)
 }
 
 /* ---- 従来の I/O 関数 ---- */
+#if defined(ARCH_M6502_NES)
+/* NES: these two map the kernel's bank around the call (arch/m6502/nes/gate.c), so that drv_printf and drv_puts
+ * can run with the command's bank mapped and read its strings. */
+int drv_putc(int c);
+int drv_getc(void);
+#else
 int drv_putc(int c) __sdcccall(0) { kputchar(c); return c; }
 int drv_getc(void) __sdcccall(0) { return kgetchar(); }
+#endif
 
 static void drv_puts_raw(const char *s) { while (*s) drv_putc(*s++); }
 

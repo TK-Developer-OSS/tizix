@@ -62,8 +62,9 @@ void kernel_init(void)
      *   esp32-wroom-32e: kmain.c が CCOMPARE0 に仕掛ける
      * ここでは割込みのマスクを解くだけでよい。 */
     IRQ_ON();
-#elif defined(ARCH_Z80_GB)
-    /* Game Boy: the timer and the interrupt enable bits are set up by the arch's crt0.s */
+#elif defined(ARCH_Z80_GB) || defined(ARCH_M6502_NES)
+    /* Game Boy: the timer and the interrupt enable bits are set up by the arch's crt0.s.
+     * NES: the tick is the NMI, enabled by the arch's crt0.s. */
     IRQ_ON();
 #else
     __asm
@@ -173,7 +174,7 @@ void proc_block(void) __sdcccall(0)
          * STOP は使わない。#94: NOP スピンをやめて KYIELD(TRAP #1)で譲る
          * ── park 中のスロットは sched_tick_sp が飛ばすので、起こされるまで回らない。 */
         KYIELD();
-#elif defined(ARCH_Z80BOARD) || defined(ARCH_Z80_GB)
+#elif defined(ARCH_Z80BOARD) || defined(ARCH_Z80_GB) || defined(ARCH_M6502_NES)
         KYIELD();       /* タイマ未結線: ei;halt だと二度と起きない(#54) */
 #else
         __asm

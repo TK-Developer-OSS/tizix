@@ -2,7 +2,7 @@
 
 A scratch-built, preemptive multitasking OS for Z80 and beyond (8-bit & 16-bit retro CPUs), engineered to thrive in just 32KB of RAM. Inspired by FUZIX, coded by AI.
 
-It's a tiny UNIX-like OS for CPUs without an MMU. It runs on the Z80, the 68000, the ESP32 and the Raspberry Pi Pico W — in simulators, and on real boards too.
+It's a tiny UNIX-like OS for CPUs without an MMU. It runs on the Z80, the 6502, the 68000, the ESP32 and the Raspberry Pi Pico W — in simulators, and on real boards too.
 
 **The star of the show: a real `vi`, running right on the machine.** A full-screen, modal editor (80×24) with insert and command modes, counted `dd` / `yy` and put, undo, and `:w` / `:q` / `:q!` / `:wq` / `:x`. On the Z80 it's compiled with our own C compiler and squeezed into just 12KB — three 4KB blocks — using overlays. Edit your files on an 8-bit machine, no host PC needed.
 
@@ -62,6 +62,7 @@ That board is `z80board` in the table below, and it is still on my desk. The boa
 | `z80-amstradcpc` | Amstrad CPC 6128 (Z80 4MHz, 128KB RAM, 3" floppy, 80x25 text on the mode 2 screen) on MAME | Boots to the shell on the emulator (`|CPM` at the BASIC prompt): FAT12 read/write on the uPD765 floppy controller, pipes, the screen and the keyboard matrix. The regression test (`python/test_z80_amstradcpc.py`) types through MAME's natural keyboard and reads the screen as text. Not tried on real hardware yet |
 | `z80-rc2014` | RC2014 Zed Pro (Z80 7.3728MHz, 512K RAM / 512K flash with RomWBW, SIO/2 serial, Compact Flash) on MAME | Boots from the CF card through RomWBW to the shell on a serial terminal: FAT12 read/write on the card, pipes, `vi`, background jobs. The regression test (`python/test_z80_rc2014.py`) talks to SIO/2 channel A through a socket. Not tried on real hardware yet |
 | `z80-gb` | Nintendo Game Boy (Sharp SM83 4.19MHz, 8KB work RAM, no keyboard) with an MBC3 cartridge: 2MB flash, 32KB battery-backed SRAM, a real-time clock (the MouseBiteLabs MBC3 Type A board) on MAME | Boots to the shell on the emulator: a 20x18 text screen and a soft keyboard on the pad, FAT12 read/write on the cartridge flash itself, pipes, background jobs, `vi` (it saves), `hwclock` / `date` from the MBC3 clock. The commands run straight from ROM banks; four processes, one 8KB SRAM bank each. The regression test (`python/test_z80_gb.py`) presses the pad from a Lua script and reads what the console was given. Not tried on real hardware yet |
+| `m6502` | Nintendo NES / Famicom (Ricoh 2A03, a 6502 at 1.79MHz, 2KB RAM, no keyboard) with a cartridge of our own design: 32KB PRG ROM, 32KB CHR ROM, 32KB SRAM in 8KB banks, an SD card; on MAME | Boots to the shell on the emulator: 30x28 text and the Game Boy port's soft keyboard on the pad, FAT read/write on the SD card, pipes (through a file), `vi` (it saves) and 32 commands. FatFs runs from the CHR ROM as overlays (see [the section below](#about-the-m6502-port-nes--famicom)). `make ARCH=m6502 selftest` and `tools/run.py --headless` test it on MAME. Not tried on real hardware: the cartridge has not been built yet |
 | `esp32-wroom-32e` | A single ESP32 (ESP32-WROOM-32E, Xtensa LX6, 4MB flash with a FAT16 disk in it) | Boots on the real board: shell, FAT, WiFi, MCP server, GPIO and friends. The regression suite runs on Espressif's QEMU (WiFi is real-hardware only) |
 | `rpi-pico` | Raspberry Pi Pico W (RP2040, dual Cortex-M0+, 264KB SRAM) with an optional SD card on SPI0 | Works on the real board: boots to the shell over the USB serial console. The root is the FAT SD card if one is present, otherwise a 1MB writable FAT in the Pico's own flash, so no SD card is required; `/dev/gpio` and `/dev/gpioN` drive the pins (`echo 1 > /dev/gpio5`, `cat /dev/gpio5`). Core 0 handles the hardware and the Wi-Fi chip, core 1 runs tizix. Only the original Pico W (RP2040) has been tried so far; more boards in the Pico family are planned. No simulator, no regression suite yet |
 | `x86-ia16` | 16-bit real-mode x86 (8088 or later; PC BIOS), QEMU and real hardware (CGA/VGA text screen + PC/XT or PS/2 keyboard; COM1 too if the machine has one) | Boots from a floppy, a hard disk or an SD card (BIOS INT 13h). The shell, `vi`, pipes and background jobs work. Process slots and 4KB memory blocks are sized from the memory found at boot. Tried on a ThinkPad R40 (USB floppy), and on an IBM PC 5150 (8088, 256KB, CGA, 360KB floppy) emulated by PCjs in the browser. The regression suite runs on QEMU (floppy and IDE-disk boot) |
@@ -160,6 +161,7 @@ We develop on Ubuntu 24.04 (the commands below assume it too).
 | `z80-amstradcpc` | SDCC 4.5.0 (same as above) | [MAME](https://www.mamedev.org/) 0.264 (`cpc6128`; `make ARCH=z80-amstradcpc run`). It needs the CPC 6128 ROMs `cpc6128.rom` and `cpcados.rom` on its rompath; Amstrad allowed them to be passed on with their copyright messages kept (the BASIC in them is Locomotive Software's, whose permission is less clear); [Caprice32](https://github.com/ColinPitrat/caprice32) ships them (`rom/amsdos.rom` is `cpcados.rom`). They are not in this repository | a CPC 6128 for `disks/cpc.dsk` — not tried |
 | `z80-rc2014` | SDCC 4.5.0 (same as above) | [MAME](https://www.mamedev.org/) 0.264, `rc2014zedp` with a CF module (`make ARCH=z80-rc2014 run`, needs `socat`). RomWBW 3.0.1's `RCZ80_std.rom` goes on MAME's rompath as `rc2014zedp/rcz80_std_3_0_1.rom`; RomWBW is free software, but the ROM is not in this repository | an RC2014 with RomWBW, SIO/2 and a CF module, CLOCK2 at 0.3072MHz, for `disks/cf.hd` written to a CF card — not tried |
 | `z80-gb` | SDCC 4.5.0 (`sdcc -msm83`, `sdasgb`, `sdldgb`, `makebin`); tzcc builds the commands that run from ROM | [MAME](https://www.mamedev.org/) 0.264, `gameboy` (`make ARCH=z80-gb run`). MAME wants a boot ROM: our own is built (`arch/z80-gb/mbc3a/tools/bootrom.s`), not Nintendo's, so no ROM image is needed | the MouseBiteLabs MBC3 Type A cartridge (M29F160 flash) and a flash writer for `arch/z80-gb/mbc3a/tizix.gb` — not tried. A real Game Boy wants Nintendo's logo in the cartridge header; the image leaves it out unless built with `LOGO=1` |
+| `m6502` | SDCC 4.5.0 (`sdcc -mmos6502`, `sdas6500`, `sdld6808`) | [MAME](https://www.mamedev.org/) 0.264, `nes` (`make ARCH=m6502 run`). MAME has no mapper like the cartridge's: `arch/m6502/nes/tools/run.lua` plays its logic and the SD card. No ROM image is needed | the cartridge (two 28C256, a 62256, 74-series logic, an SD card socket) — not built yet |
 | `m68k-mega` | m68k-elf binutils + gcc 8.3.0 (`m68k-elf-gcc`, `m68k-elf-ld`, `m68k-elf-objcopy`) | `m68ksim` (built from this tree; needs rocket68, see below) | the Arduino AVR toolchain (avr-gcc, avrdude) and Windows PowerShell for `arch/m68k-mega/arduino/`, `dd` for the SD card image |
 | `m68k-x68000` | m68k-elf binutils + gcc 8.3.0 (same as `m68k-mega`; this Makefile looks in `~/tools/m68k/bin`, or wherever `M68K=` points) | XM6G (XM6 Type G) under Wine + Xvfb, driven by `arch/m68k-x68000/tools/xm6run.py`. XM6G and the ROM images (`IPLROM.DAT`, `CGROM.DAT`) aren't in this repo | a 2HD floppy drive (or a floppy emulator) for the `.xdf` image |
 | `esp32-wroom-32e` | Espressif's `xtensa-esp32-elf-gcc` (crosstool-NG, GCC 16.1.0) and `esptool`. For WiFi you also need Espressif's WiFi binaries and lwIP 2.2.0 (not in this repo; without them it builds without WiFi) | Espressif's QEMU, `qemu-system-xtensa -machine esp32` (`make -C arch/esp32-wroom-32e run`, Ctrl-A x to quit) | `esptool` to write `flash.bin` (4MB: kernel image at 0x1000, disk at 0x100000) to the module |
@@ -328,6 +330,7 @@ make ARCH=z80-zxspectrum run      # z80-zxspectrum: boot in MAME (DEVICE=plus3 i
 make ARCH=z80-amstradcpc run      # z80-amstradcpc: boot in MAME (DEVICE=cpc6128 is the default; |CPM is typed for you)
 make ARCH=z80-rc2014 run          # z80-rc2014: boot in MAME (DEVICE=romwbw is the default; this terminal is the serial terminal, type 2 at RomWBW's prompt, Ctrl+] quits)
 make ARCH=z80-gb run              # z80-gb: boot in MAME (DEVICE=mbc3a is the default; arrows, A = button A, S = B, Enter = START, Right Shift = SELECT)
+make ARCH=m6502 run               # m6502: boot in MAME (DEVICE=nes is the default; the same keys as z80-gb)
 make ARCH=m68k-mega run           # m68k-mega: boot in m68ksim (Ctrl+] to quit)
 make ARCH=esp32-wroom-32e run     # esp32: boot in Espressif's QEMU (Ctrl-A x to quit)
 ```
@@ -361,6 +364,12 @@ X68000 (XM6G and the ROM images in `~/tools/xm6`):
 ```sh
 make ARCH=m68k-x68000
 python3 -u arch/m68k-x68000/tools/xm6run.py tests arch/m68k-x68000/tools/x68k_tests.txt   # n passed, 0 failed
+```
+
+NES (`m6502`, MAME):
+
+```sh
+make ARCH=m6502 selftest    # a kernel that does file operations through every FatFs overlay, then the SD image is checked: selftest: PASS
 ```
 
 tizix-mcu / mcu-low (no emulator of the whole system; the Uno test needs the board, the PIC tests need `gputils` and `gpsim`):
@@ -416,7 +425,7 @@ tizix stands on the shoulders of others. Big thanks to:
 - **j80** (PC-8000 series emulator) by Shigekazu HIRAO (HAL8999) — we used it for our PC-8001 experiments (a ROM boot loader, the PC-8012-02 RAM board).
 - **XM6** by PI. (2001-2006, and again since 2022) and **XM6 TypeG** by GIMONS — the X68000 emulator the `m68k-x68000` port is developed and tested on. PI. also published the XM6 source, which we read to check how the FDC and the disk behave.
 - **[QEMU](https://www.qemu.org/)** and Espressif's fork of it (`qemu-system-xtensa -machine esp32`) — the simulator behind the `esp32-wroom-32e` regression tests; the plain QEMU also runs the `x86-ia16` ones.
-- **[MAME](https://www.mamedev.org/)** — the emulator the `z80-zxspectrum`, `z80-amstradcpc`, `z80-rc2014` and `z80-gb` ports are developed and tested on.
+- **[MAME](https://www.mamedev.org/)** — the emulator the `z80-zxspectrum`, `z80-amstradcpc`, `z80-rc2014`, `z80-gb` and `m6502` ports are developed and tested on.
 - **[MouseBiteLabs](https://github.com/MouseBiteLabs/Game-Boy-Cartridges)** — the open Game Boy MBC3 cartridge design (CC BY-SA 4.0) the `z80-gb` port is built for.
 - **[PCjs](https://www.pcjs.org)** © 2012-2026 [Jeff Parsons](https://github.com/jeffpar) — the IBM PC emulator in the browser that `x86-ia16` was first run on an 8088 with, and that runs the browser demo (`web/ibm-pc-xt/`).
 - **[GLaBIOS](https://github.com/640-KB/GLaBIOS)** by 640KB (GPL v3) — the open-source PC/XT BIOS the browser demo boots with.
@@ -492,6 +501,20 @@ The Game Boy (1989) is the smallest machine here: a Sharp SM83 (a Z80 relative w
 - **Disk.** The disk is the cartridge flash itself: a 486KB FAT12 volume, written as a log because the flash is erased only by 64KB sectors. A sector write goes to the next slot of a 64KB log sector; when its 127 slots are used, each part of the disk that has slots in it is rebuilt into a spare sector and the old one erased. A power cut in the middle is cleaned up at the next boot. FatFs with writing does not fit in one 16KB ROM bank, so a script splits it over two.
 - **On MAME.** MAME's `gameboy` has no flash chip, so `tools/flash.lua` plays one (the AMD command cycles); `tools/run.py --flash-out FILE` keeps what was written. If an input method (IBus/Mozc and the like) is on, it can swallow the letter keys that stand for A and B: switch it to the plain keyboard while you play.
 - **Limits.** Nothing tried on a real Game Boy or cartridge (the flash writes included). On the chip an erase takes about a second with interrupts off, so a key pressed then can be lost. Four processes at most.
+
+## About the m6502 port (NES / Famicom)
+
+The NES / Famicom (1983) is the only 6502 machine here: a Ricoh 2A03 at 1.79MHz, 2KB of RAM, and a picture processor that shows only tiles and sprites. There is no frame buffer, and the picture processor's memory can be reached only while it is not drawing. The port is for a cartridge of our own design, made of parts of the time: a 32KB PRG ROM and a 32KB CHR ROM (28C256), a 62256 SRAM as four 8KB banks at 0x6000, and an SD card bit-banged through one 74-series latch at 0x5000. `make ARCH=m6502` (`DEVICE=nes` is the default) builds `arch/m6502/nes/tizix.nes`, and `make ARCH=m6502 run` builds the SD card image (the commands in `/bin`) and boots both on MAME.
+
+<img src="arch/m6502/nes/screenshots/shell.png" width="512" height="480" alt="tizix on the NES (MAME): ls, uname, a redirect, a pipe, ps, and the soft keyboard">
+
+- **Console.** 30x28 characters on the background layer. The soft keyboard is the Game Boy port's (the same pages, keys and buttons), in the second name table under the text. The NES has no interrupt for a line of the screen, so the NMI waits for sprite 0 to switch to the keyboard. That wait takes most of the CPU while the keyboard is shown: SELECT hides it, and everything runs faster. The keyboard appears when the shell first waits for a key.
+- **Compiler.** The kernel and the commands are built with SDCC 4.5.0 for the 6502 (`-mmos6502`). SDCC gives every function static memory; `tools/cstack.py` overlays it by call depth (a compiled stack) so that the kernel fits in the 2KB. `tools/negidx.py` checks for a code generator bug with negative indexes.
+- **Memory.** SRAM bank 0 is the kernel's. Banks 1 to 3 hold one process each (the shell and two commands); a command is an 8KB image loaded from `/bin`.
+- **FatFs in the CHR ROM.** The 32KB PRG ROM holds the kernel, the system calls and the C library, but not FatFs. FatFs is in the CHR ROM as 16 overlays (`overlays.txt`) that run in a 4KB slot of bank 0. The CHR ROM can be read only through the picture processor, so an overlay is read in vertical blank, or, while the keyboard is shown, in the keyboard's rows of the screen (they go black for a moment). While the keyboard is hidden, a copy of each overlay is kept in the SRAM banks no process uses, and read back from there.
+- **Pipes and vi.** `A | B` runs A into a temporary file, then B from it: there is no free bank for a pipe buffer. `vi` (29x21) edits and saves. The shell's history is off for now.
+- **On MAME.** The image says mapper 3 (CNROM), and `tools/run.lua` plays the rest of the cartridge: the latch, the RAM banks and the SD card. `tools/run.py --headless` types into the soft keyboard and reads the console; `make ARCH=m6502 selftest` is the test.
+- **Limits.** The cartridge has not been built, so nothing has run on a real console. It is slow: about 7 seconds to boot (18 the first time on a new SD image) and a second or more for a small command. `wc` on a 16KB file takes about 40 seconds with the keyboard hidden, because it reads one character at a time. Three processes at most.
 
 ## About the x86-ia16 port
 
