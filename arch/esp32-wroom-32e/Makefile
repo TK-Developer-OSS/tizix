@@ -44,6 +44,10 @@ KLIBS    = -lgcc
 # -Wno-unused-function: user/stdio.h は全関数を static で持つので、使わないぶんが毎回警告になる。
 UCFLAGS  = -mabi=call0 $(COMMONFLAGS) -Wno-unused-function -Wno-comment \
            -DARCH_ESP32 -DTICK_HZ=$(TICK_HZ) -Iinclude -include include/plat.h
+# tzsh: the smaller tables (TOK_MAX 400, VAR_MAX 24, as on m68k).  With the
+# full ones its stack was ~100 bytes short and an interrupt frame at the
+# deepest point overwrote its argv ($1) now and then (#421).
+UCFLAGS += -DTZSH_SMALL
 
 FLASH_SIZE = 4MB
 DISK_OFF   = 0x100000
@@ -70,7 +74,8 @@ ARCH_DIRBINS = $(foreach c,$(E32CMDS),$(OBJ)/bin/esp32-$(c).bin) $(OBJ)/bin/esp3
 include ../common-gcc.mk
 
 # arch 固有(起動 + 例外入口 / タイマ / 物理コンソール / ディスク / コマンドのロード)
-AOBJ = $(OBJ)/crt0.o $(OBJ)/kmain.o $(OBJ)/console.o $(OBJ)/diskio.o $(OBJ)/loader.o
+AOBJ = $(OBJ)/crt0.o $(OBJ)/kmain.o $(OBJ)/console.o $(OBJ)/diskio.o $(OBJ)/loader.o \
+       $(OBJ)/gpio_hw.o $(OBJ)/gpiodev.o $(OBJ)/subcore.o $(OBJ)/subcore_s.o
 KOBJ = $(AOBJ) $(LOBJ) $(SOBJ) $(FSBACKEND)
 
 # ---- WiFi(#109)----

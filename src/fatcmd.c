@@ -9,7 +9,7 @@
 #include "kmem.h"       /* KW_LSDIR(kdir 状態) */
 #include "builtin.h"
 #include "fatcmd.h"
-#if defined(ARCH_RPI_PICO)
+#if defined(PLAT_GPIODEV)
 #include "gpiodev.h"
 #endif
 #include "vfs.h"        /* VFS 一本化: パスは vfs_resolve で backend 振り分け */
@@ -22,7 +22,7 @@ static FATFS fs;                 /* the mounted volume (static: ~560B in TINY) *
  *   回避で絶対番地 KW_LSDIR(src/kmem.h が z80 にだけ定義する)、それ以外は普通の static。 */
 struct kdir {
     unsigned char inuse;
-    unsigned char backend;      /* 0=FAT, 1=DEVFS */
+    unsigned char backend;      /* 0=FAT, 1=DEVFS, 2=/dev/gpio のピン(devnext = 次のピン) */
     unsigned char devidx;       /* DEVFS: 親 vtree index */
     unsigned char devnext;      /* DEVFS: 次に見る vtree slot / FAT: ルートなら 1(末尾に dev を足す) */
     DIR fdir;                   /* FAT: FatFs DIR(~40B) */
@@ -242,6 +242,14 @@ int kdir_open_abs(const char *path) __sdcccall(0)
         return -1;
     if (v != VFS_FAT) {                          /* DEVFS ディレクトリのみ許可 */
         struct vnode *vn = vfs_node(v);
+#if defined(PLAT_GPIODEV)
+        if (vn && vn->type == VT_DEV_GPIO && gpio_name_to_pin(path + 5) == GPIO_ALL) {
+            KD->backend = 2;                     /* ls /dev/gpio: 使えるピンを番号で並べる */
+            KD->devnext = 0;
+            KD->inuse = 1;
+            return 0;
+        }
+#endif
         if (!vn || vn->type != VT_DIR)
             return -1;
         KD->backend = 1;
@@ -265,6 +273,22 @@ int kdir_read(char *name) __sdcccall(0)          /* 0=終端 / 1=ファイル / 
     unsigned char i;
 
     if (!KD->inuse) { name[0] = 0; return 0; }
+#if defined(PLAT_GPIODEV)
+    if (KD->backend == 2) {
+        unsigned p = KD->devnext;
+        kdir_fno.fsize = 0;
+        kdir_fno.fattrib = 0;
+        while (p < gpio_npins() && pin_check(p, 0))
+            p++;
+        if (p >= gpio_npins()) { name[0] = 0; return 0; }
+        KD->devnext = (unsigned char)(p + 1);
+        i = 0;
+        if (p >= 10) name[i++] = (char)('0' + p / 10);
+        name[i++] = (char)('0' + p % 10);
+        name[i] = 0;
+        return 1;
+    }
+#endif
 
     if (KD->backend == 0) {
         if (f_readdir(&KD->fdir, &kdir_fno) == FR_OK && kdir_fno.fname[0] != 0) {
@@ -357,10 +381,16 @@ int kfs_rename(const char *src, const char *dst) __sdcccall(0)
 /* ---- 出力リダイレクト (> file) ---- */
 static FIL  redir_fp;
 static unsigned char redir_active = 0;
+#if defined(PLAT_FLAT32)
+static unsigned char redir_owner, in_owner;     /* the slot that set up > / < (#421) */
+#define SET_OWNER(o) ((o) = *(volatile unsigned char *)KW_CURRENT)
+#else
+#define SET_OWNER(o) ((void)0)
+#endif
 
-#if defined(ARCH_RPI_PICO)
-/* "> /dev/gpio[N]": 出力をファイルへ書かず 1 行ためておき、redir_end で gpio_exec に渡す
- * (echo 1 > /dev/gpio5)。文法は gpiodev.h。 */
+#if defined(PLAT_GPIODEV)
+/* "> /dev/gpio[/N]": 出力をファイルへ書かず 1 行ためておき、redir_end で gpio_exec に渡す
+ * (echo 1 > /dev/gpio/5)。文法は gpiodev.h。 */
 static unsigned char redir_dev;
 static int           redir_pin;                 /* -1 = /dev/gpio(PIN は語の先頭) */
 static char          redir_line[40];
@@ -371,7 +401,7 @@ int redir_sink(int c)              /* io.c から直接呼ばれる */
 {
     UINT bw;
     char ch = (char)c;
-#if defined(ARCH_RPI_PICO)
+#if defined(PLAT_GPIODEV)
     if (redir_dev) {
         if (redir_len < sizeof redir_line - 1)
             redir_line[redir_len++] = ch;
@@ -397,7 +427,7 @@ int redir_begin(const char *fname, unsigned char append)   /* 0=ok, -1=fail */
     fname = KPATH1(fname);          /* cwd 起点で解決(sh は絶対化しない) */
     /* /dev/null は sh 側の discard 経路で捌かれここには来ない。
      * ここへ来る /dev 配下は書けないので弾く(FatFs の生エラーを見せない)。 */
-#if defined(ARCH_RPI_PICO)
+#if defined(PLAT_GPIODEV)
     {
         int v = vfs_resolve(fname);
         if (v >= 0 && vfs_node_type(v) == VT_DEV_GPIO) {
@@ -410,6 +440,7 @@ int redir_begin(const char *fname, unsigned char append)   /* 0=ok, -1=fail */
             redir_len = 0;
             redir_dev = 1;
             redir_active = 1;
+            SET_OWNER(redir_owner);
             redir_enable(1);
             return 0;
         }
@@ -424,6 +455,7 @@ int redir_begin(const char *fname, unsigned char append)   /* 0=ok, -1=fail */
               append ? (FA_WRITE | FA_OPEN_APPEND) : (FA_WRITE | FA_CREATE_ALWAYS));
     if (r) { kprintf("redir: %s: %d\n", fname, r); return -1; }
     redir_active = 1;
+    SET_OWNER(redir_owner);
     redir_enable(1);
     return 0;
 }
@@ -432,7 +464,7 @@ void redir_end(void)
 {
     if (redir_active) {
         redir_enable(0);          /* コンソールへ戻す(先に) */
-#if defined(ARCH_RPI_PICO)
+#if defined(PLAT_GPIODEV)
         if (redir_dev) {
             char out[64];
             redir_line[redir_len] = 0;
@@ -474,6 +506,7 @@ int in_begin(const char *fname)    /* 0=ok, -1=fail */
     r = f_open(&in_fp, fname, FA_READ);
     if (r) { kprintf("in: %s: %d\n", fname, r); return -1; }
     in_active = 1;
+    SET_OWNER(in_owner);
     in_enable(1);
     return 0;
 }
@@ -486,6 +519,18 @@ void in_end(void)
         in_active = 0;
     }
 }
+
+#if defined(PLAT_FLAT32)
+/* Slot n is going away (exit / kill): close the > / < it set up, or the
+ * redirection would outlive it (#421: a killed `tzsh -b` script). */
+void redir_drop(unsigned char n)
+{
+    if (redir_active && redir_owner == n)
+        redir_end();
+    if (in_active && in_owner == n)
+        in_end();
+}
+#endif
 
 /* echo は z80 では外部コマンド(ECHO.BIN、user/echo.c)。VFS 一本化 Step 8 で
  * 旧 builtin fat_echo を撤去。echo TEXT > FILE は sh が redir_begin で redir_on

@@ -2,6 +2,7 @@
 #define _PLAT_H
 
 #define PLAT_FLAT32       1
+#define PLAT_GPIODEV      1   /* /dev/gpio(src/gpiodev.c + gpio_hw.c) */
 #define PLAT_NSLOT        4
 #define PLAT_SLOT_ADDR(n) (0x20020000UL)
 #define PROC_SLOT_KB      32

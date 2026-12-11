@@ -51,7 +51,29 @@ unsigned char redir_on = 0;            /* arch/m6502/nes/crt0.s drv_putc reads i
 #else
 static unsigned char redir_on = 0;
 #endif
+#if defined(PLAT_FLAT32)
+/* Which slots a redirection applies to (#421): the slot that set it up and the
+ * processes it starts while it is on (`ls > f`: sh sets it, ls writes).  Other
+ * processes, such as a `tzsh -b` script or a background job, keep the console
+ * (before, their output went into the file, and the script's `> /dev/gpio/N`
+ * took the shell's prompt and echo with it). */
+static unsigned redir_mask, in_mask;
+#define CUR_BIT     (1u << *(volatile unsigned char *)KW_CURRENT)
+#define REDIR_MINE  (redir_mask & CUR_BIT)
+#define IN_MINE     (in_mask & CUR_BIT)
+void redir_enable(unsigned char on) { redir_on = on; redir_mask = on ? CUR_BIT : 0; }
+void redir_inherit(unsigned char parent, unsigned char child)
+{
+    if (redir_mask & (1u << parent)) redir_mask |= 1u << child;
+    else redir_mask &= ~(1u << child);
+    if (in_mask & (1u << parent)) in_mask |= 1u << child;
+    else in_mask &= ~(1u << child);
+}
+#else
+#define REDIR_MINE  1
+#define IN_MINE     1
 void redir_enable(unsigned char on) { redir_on = on; }
+#endif
 
 /* per-block 出力ルート表(kmem.h の KW_OUTROUTE)。KW_CURRENT で引く。
  *   out_route[current]==ROUTE_DISCARD なら捨てる(/dev/null)。 */
@@ -60,7 +82,11 @@ void redir_enable(unsigned char on) { redir_on = on; }
 /* 入力リダイレクト: 出力側と対称。ここでも関数ポインタは禁止。 */
 extern int in_src(void);           /* fatcmd.c: ファイルから 1 バイト。-1=EOF */
 static unsigned char in_on = 0;
+#if defined(PLAT_FLAT32)
+void in_enable(unsigned char on) { in_on = on; in_mask = on ? CUR_BIT : 0; }
+#else
 void in_enable(unsigned char on) { in_on = on; }
+#endif
 
 /* kputchar: カーネルの 1 バイト出力。物理層を内包。 */
 #if defined(ARCH_Z80BOARD)
@@ -77,7 +103,7 @@ unsigned char kcon_direct;
 int kputchar(int c)
 {
     if (!KCON_DIRECT) {
-        if (redir_on)
+        if (redir_on && REDIR_MINE)
             return redir_sink(c);      /* builtin "> file" */
         if (CUR_ROUTE == ROUTE_PIPE)
             return pipe_putc(c);       /* writer 側: カーネルパイプへ */
@@ -117,7 +143,7 @@ int kgetchar(void)
 {
     int c;
 
-    if (in_on)
+    if (in_on && IN_MINE)
         return in_src();
     if (pipe_is_reader(*(volatile unsigned char *)KW_CURRENT))
         return pipe_getc();       /* reader 側: カーネルパイプから(空なら proc_block) */
@@ -185,7 +211,7 @@ int con_break(void)
 #if defined(ARCH_RPI_PICO)
     tud_task();                /* TinyUSB イベント処理 (必須) */
 #endif
-    if (in_on)         return 0;
+    if (in_on && IN_MINE) return 0;
 #ifdef KW_CONRAW
     /* 生モード中(tty の ISIG を切った状態)は 0x03 をデータとして前景に渡す。
      * 要求したスロットが既に終わっていれば通常どおり(フラグは sh が前景ジョブの後で 0 に)。 */

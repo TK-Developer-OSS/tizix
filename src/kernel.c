@@ -1,6 +1,9 @@
 #include "io.h"
 #include "kernel.h"
 #include "kmem.h"
+#ifdef PLAT_NET
+#include "knet.h"
+#endif
 #if defined(PLAT_FLAT32)
 #include "phdr.h"
 #endif
@@ -267,6 +270,21 @@ void proc_release(unsigned char n)
 {
     if (n == 0 || n >= KW_NSLOT)
         return;
+#ifdef PLAT_NET
+    if (knet_owner == n) {          /* its connection / listener goes with it */
+        knet_owner = 0;
+        knet_close();
+    }
+#endif
+#ifdef PLAT_SUBCORE
+    {   /* a program running on the second core in this slot is stopped first (#421) */
+        extern void subcore_kill(unsigned char n);
+        subcore_kill(n);
+    }
+#endif
+#if defined(PLAT_FLAT32)
+    redir_drop(n);                  /* its > / < goes with it (#421) */
+#endif
     KS_PIDTAB[n] = 0;
     while (++n < KW_NSLOT && KS_PIDTAB[n] == PID_CONT)
         KS_PIDTAB[n] = 0;

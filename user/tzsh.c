@@ -2,6 +2,12 @@
  *
  *   tzsh FILE [引数…]      FILE を上から実行する($1.. に引数)
  *   tzsh -c '文' [引数…]   文字列を実行する
+ *   tzsh -b FILE [引数…]   FILE を裏で回し続ける(#421)。すぐ戻る(ps で見える)。サブコアのある
+ *                          アーキ(esp32-s3)では解釈はサブコアで走り、カーネルを呼ぶところ(ファイル・
+ *                          /dev・コマンドの起動)だけメインコアの代理(同じスロット)が受け持つ。サブコアが
+ *                          無いか使用中なら、メインコアの普通の裏のプロセスとして走る(黙って)。
+ *                          tzsh はデータ枠がいっぱいで、スタックに余裕が無い(argv の文字列が .bss の直後、
+ *                          スタックが上から伸びてくる)。ここに文字列や変数を足すと $1 が壊れた。
  *
  *   bash に似せた範囲(対話はしない。対話は今の sh):
  *     ;  改行  &  |  >  >>  <  &&  ||  !  # コメント  '…'  "…"(中の $ は展開)  \
@@ -833,11 +839,27 @@ static int run_list(int exec)
 int main(int argc, char **argv)
 {
     unsigned n = 0;
-    int i, a0;
+    int i, a0, sub = 0;
 
     if (argc < 1) {
         puts("usage: tzsh FILE [args...] | tzsh -c 'commands' [args...]");
         return 2;
+    }
+    /* -b: start `tzsh -B FILE ...` without waiting for it, and return.  The
+     * argument list is built in pargv (not used yet): tzsh's data slot is full
+     * and its stack has no room to spare (more data here broke $1 in test1.sh). */
+    if (argv[0][0] == '-' && argv[0][1] == 'b' && argc >= 2) {
+        unsigned char k;
+        pargv[0] = "tzsh";
+        pargv[1] = "-B";
+        for (i = 1; i < argc && i < 9; i++) pargv[i + 1] = argv[i];
+        k = launch(i + 1, pargv);
+        return k == 0xFF || k == 0;
+    }
+    if (argv[0][0] == '-' && argv[0][1] == 'B') {   /* the background one */
+        sub = 1;
+        argv++;
+        argc--;
     }
     if (!strcmp(argv[0], "-c")) {
         if (argc < 2) return err("-c needs a string", 0);
@@ -858,6 +880,10 @@ int main(int argc, char **argv)
     for (i = a0; i < argc && pargc < 10; i++) pargv[pargc++] = argv[i];   /* $0 = スクリプト名 */
 
     if (lex()) return 2;
+    /* -b: go on on the second core (syscall 60).  Where there is none, or it
+     * is busy, run here as an ordinary background process. */
+    if (sub)
+        syscall5(60, 0, 0, 0, 0);
     pos = 0;
     run_list(1);
     if (ttype[pos] != T_EOF && !g_exit) {

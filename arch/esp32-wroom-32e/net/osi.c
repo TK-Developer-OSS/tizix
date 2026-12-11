@@ -268,6 +268,17 @@ static void log_write(unsigned int level, const char *tag, const char *fmt, ...)
 }
 static uint32_t log_timestamp(void) { return os_ticks(); }
 
+#ifdef ARCH_ESP32S3
+/* RTC slow clock period, microseconds << 19 (ESP-IDF esp_clk_slowclk_cal_get:
+ * RTC_SLOW_CLK_CAL_REG = RTC_CNTL_STORE1).  Nothing has calibrated it here,
+ * so when it is empty answer for the internal 136kHz RC (7.35us). */
+static uint32_t slowclk_cal_get(void)
+{
+    uint32_t v = *(volatile uint32_t *)0x60008050;
+    return v ? v : (uint32_t)((1000000ULL << 19) / 136000);
+}
+#endif
+
 static int ret0(void) { return 0; }
 static uint32_t ret0u(void) { return 0; }
 static void *retnull(void) { return NULL; }
@@ -328,8 +339,10 @@ wifi_osi_funcs_t g_wifi_osi_funcs = {
     ._wifi_apb80m_release = empty,
     ._phy_disable = phy_disable,
     ._phy_enable = phy_enable,
+#ifndef ARCH_ESP32S3
     ._phy_common_clock_enable = esp_phy_common_clock_enable,
     ._phy_common_clock_disable = esp_phy_common_clock_disable,
+#endif
     ._phy_update_country_info = esp_phy_update_country_info,
     ._read_mac = read_mac,
     ._timer_arm = timer_arm,
@@ -394,5 +407,8 @@ wifi_osi_funcs_t g_wifi_osi_funcs = {
     ._coex_schm_flexible_period_set = (void *)ret0,
     ._coex_schm_flexible_period_get = ret1u8,
     ._coex_schm_get_phase_by_idx = (void *)retnull,
+#ifdef ARCH_ESP32S3
+    ._slowclk_cal_get = slowclk_cal_get,
+#endif
     ._magic = ESP_WIFI_OS_ADAPTER_MAGIC,
 };

@@ -26,6 +26,11 @@ int           knet_write(const char *buf, int len);  /* 非ブロッキング。
 void          knet_close(void);
 unsigned long knet_info(unsigned sel);               /* ifconfig / netstat 用(番号は user/netcli.h) */
 
+/* The slot that opened the connection or the listener (set by sysfile.c).
+ * proc_release closes it when that slot exits or is killed, so a command
+ * stopped by Ctrl+C or a pipe overflow does not leave the one connection busy. */
+extern unsigned char knet_owner;
+
 /* 名前引き(dig / ping / curl)と ICMP echo(ping)。syscall 42..45。どれも同時に 1 件。
  * アドレスは先頭のオクテットが下位バイト。 */
 int           knet_dns_start(const char *name);                       /* 0=受け付けた / -1=ネット無し */

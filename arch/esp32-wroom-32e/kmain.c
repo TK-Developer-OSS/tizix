@@ -198,6 +198,12 @@ void kmain(void)
     WSR(ccompare0, RSR(ccount) + TICK_CYCLES);
     WSR(intenable, RSR(intenable) | TIMER_BIT);   /* con_init の UART の分は残す */
 
+#ifdef PLAT_SUBCORE
+    {
+        extern void subcore_init(void);
+        subcore_init();                         /* core 1 waits for `tzsh -b` (subcore.c) */
+    }
+#endif
     init();
 
     for (;;)

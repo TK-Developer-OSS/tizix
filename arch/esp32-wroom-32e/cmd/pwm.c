@@ -11,8 +11,29 @@
 #include "esp32d.h"
 #include "../cmd/esp32io.h"
 
-#define DPORT_PERIP_CLK_EN  0x3FF000C0UL
-#define DPORT_PERIP_RST_EN  0x3FF000C4UL
+#ifdef ARCH_ESP32S3
+/* ESP32-S3 (soc/esp32s3 ledc_reg.h / system_reg.h): only low-speed channels,
+ * registers from 0, timer fields moved down by one bit, signal 73.. */
+#define PERIP_CLK_EN        0x600C0018UL
+#define PERIP_RST_EN        0x600C0020UL
+#define LEDC_BIT            (1UL << 11)
+#define LEDC_BASE           0x60019000UL
+#define LSCH_CONF0(c)       (LEDC_BASE + 0x00 + 0x14 * (c))
+#define LSCH_HPOINT(c)      (LEDC_BASE + 0x04 + 0x14 * (c))
+#define LSCH_DUTY(c)        (LEDC_BASE + 0x08 + 0x14 * (c))
+#define LSCH_CONF1(c)       (LEDC_BASE + 0x0C + 0x14 * (c))
+#define LSTIMER_CONF(t)     (LEDC_BASE + 0xA0 + 8 * (t))
+#define LEDC_CONF           (LEDC_BASE + 0xD0)
+#define LEDC_CONF_APB       ((1UL << 31) | 1)   /* CLK_EN, APB_CLK_SEL = APB 80MHz */
+#define TIMER_RES_MASK      0xFUL
+#define TIMER_DIV_SHIFT     4
+#define TIMER_RST           (1UL << 23)
+#define TIMER_TICK_SEL      0                   /* LEDC_CONF's clock */
+#define TIMER_PARA_UP       (1UL << 25)
+#define LEDC_LS_SIG(c)      (73 + (c))
+#else
+#define PERIP_CLK_EN        0x3FF000C0UL        /* DPORT_PERIP_CLK_EN */
+#define PERIP_RST_EN        0x3FF000C4UL
 #define LEDC_BIT            (1UL << 11)
 
 #define LEDC_BASE           0x3FF59000UL
@@ -22,15 +43,19 @@
 #define LSCH_CONF1(c)       (LEDC_BASE + 0xAC + 0x14 * (c))
 #define LSTIMER_CONF(t)     (LEDC_BASE + 0x160 + 8 * (t))
 #define LEDC_CONF           (LEDC_BASE + 0x190)
+#define LEDC_CONF_APB       1                   /* APB_CLK_SEL: 低速側も APB 80MHz */
+#define TIMER_RES_MASK      0x1FUL
+#define TIMER_DIV_SHIFT     5
+#define TIMER_RST           (1UL << 24)
+#define TIMER_TICK_SEL      (1UL << 25)     /* 1 = SLOW_CLK(LEDC_CONF の APB_CLK_SEL で APB) */
+#define TIMER_PARA_UP       (1UL << 26)
+#define LEDC_LS_SIG(c)      (79 + (c))      /* GPIO マトリクスの出力信号番号 */
+#endif
 
 #define CONF0_SIG_OUT_EN    (1UL << 2)
 #define CONF0_PARA_UP       (1UL << 4)
 #define CONF1_DUTY_START    (1UL << 31)
 #define CONF1_DUTY_INC      (1UL << 30)
-#define TIMER_RST           (1UL << 24)
-#define TIMER_TICK_SEL      (1UL << 25)     /* 1 = SLOW_CLK(LEDC_CONF の APB_CLK_SEL で APB) */
-#define TIMER_PARA_UP       (1UL << 26)
-#define LEDC_LS_SIG(c)      (79 + (c))      /* GPIO マトリクスの出力信号番号 */
 #define NCH                 4
 
 static int fail(const char *msg)
@@ -59,10 +84,10 @@ int dev_pwm(int argc, char **argv)
     unsigned long freq, duty, div = 0, maxd;
     const char *why;
 
-    if (!(REG(DPORT_PERIP_CLK_EN) & LEDC_BIT)) {     /* LEDC のクロックを入れてリセットを外す */
-        REG(DPORT_PERIP_CLK_EN) |= LEDC_BIT;
-        REG(DPORT_PERIP_RST_EN) &= ~LEDC_BIT;
-        REG(LEDC_CONF) = 1;                          /* APB_CLK_SEL: 低速側も APB 80MHz */
+    if (!(REG(PERIP_CLK_EN) & LEDC_BIT)) {           /* LEDC のクロックを入れてリセットを外す */
+        REG(PERIP_CLK_EN) |= LEDC_BIT;
+        REG(PERIP_RST_EN) &= ~LEDC_BIT;
+        REG(LEDC_CONF) = LEDC_CONF_APB;
     }
 
     if (argc == 0) {
@@ -70,11 +95,11 @@ int dev_pwm(int argc, char **argv)
         for (c = 0; c < NCH; c++) {
             if (!(REG(LSCH_CONF0(c)) & CONF0_SIG_OUT_EN))
                 continue;
-            for (p = 0; p < 40; p++)
-                if (iomux_off[p] && (REG(GPIO_OUT_SEL(p)) & 0x1FF) == (unsigned long)LEDC_LS_SIG(c))
-                    printf("%u   %u    %u  %u/%u\n", c, p, (unsigned)((REG(LSTIMER_CONF(c)) >> 5) & 0x3FFFF),
+            for (p = 0; p < NPINS; p++)
+                if (pin_exists(p) && (REG(GPIO_OUT_SEL(p)) & 0x1FF) == (unsigned long)LEDC_LS_SIG(c))
+                    printf("%u   %u    %u  %u/%u\n", c, p, (unsigned)((REG(LSTIMER_CONF(c)) >> TIMER_DIV_SHIFT) & 0x3FFFF),
                            (unsigned)(REG(LSCH_DUTY(c)) >> 4),
-                           (unsigned)(1UL << (REG(LSTIMER_CONF(c)) & 0x1F)));
+                           (unsigned)(1UL << (REG(LSTIMER_CONF(c)) & TIMER_RES_MASK)));
         }
         return 0;
     }
@@ -120,7 +145,7 @@ int dev_pwm(int argc, char **argv)
     maxd = 1UL << bits;
 
     REG(LSTIMER_CONF(c)) = TIMER_RST;
-    REG(LSTIMER_CONF(c)) = bits | (div << 5) | TIMER_TICK_SEL;
+    REG(LSTIMER_CONF(c)) = bits | (div << TIMER_DIV_SHIFT) | TIMER_TICK_SEL;
     REG(LSTIMER_CONF(c)) |= TIMER_PARA_UP;
 
     REG(LSCH_HPOINT(c)) = 0;

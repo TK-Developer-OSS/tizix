@@ -25,6 +25,10 @@ int  con_pending(void); /* 戻しバッファに 1 バイト持っていれば 1
                          * DRIVER の kbhit / getc_timeout がこれも見る */
 
 void redir_enable(unsigned char on);   /* 出力先切替(> file) */
+#if defined(PLAT_FLAT32)
+void redir_inherit(unsigned char parent, unsigned char child);   /* kexec: 子にも > / < を効かせる(#421) */
+void redir_drop(unsigned char n);      /* fatcmd.c: n が張った > / < を閉じる(n が消えるとき) */
+#endif
 void in_enable(unsigned char on);      /* 入力元切替(< file / | 後段) */
 
 #endif

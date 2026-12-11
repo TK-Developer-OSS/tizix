@@ -40,6 +40,10 @@
 #define PS_UM            0x00000020
 #define PS_WOE           0x00040000
 
+/* Core 1 runs `tzsh -b` scripts (subcore.c, #421).  Here, outside the C-only
+ * part: crt0.S tests it. */
+#define PLAT_SUBCORE      1
+
 /* CCOMPARE0 = CPU 内蔵タイマ 0(割込み 6 番、レベル 1)。tick はこれで作る。 */
 #define TIMER_INTNO      6
 
@@ -105,6 +109,7 @@
 #define PLAT_NSLOT        6
 #define PLAT_SLOT_ADDR(n) (PROC_DATA_BASE + ((unsigned long)(n) - 1UL) * PROC_DATA_SIZE)
 #define PROC_SLOT_KB      32
+#define PLAT_GPIODEV      1   /* /dev/gpio, /dev/gpio/N (src/gpiodev.c + gpio_hw.c) */
 
 /* 割込みの禁止/許可。PS.INTLEVEL を上げ下げする(15 = 全部止める、0 = 全部通す)。
  * rsil は旧値をレジスタへ返す命令なので捨て場の変数を 1 個使う。 */

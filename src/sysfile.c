@@ -378,7 +378,10 @@ unsigned long sys_call(unsigned long func, unsigned long a1,
         return 0;
 #ifdef PLAT_NET
     case 36:
-        return (unsigned long)(long)knet_connect((const char *)a1, (unsigned)a2);
+        if (knet_connect((const char *)a1, (unsigned)a2) != 0)
+            return (unsigned long)(long)-1;
+        knet_owner = *(volatile unsigned char *)KW_CURRENT;
+        return 0;
     case 37:
         return (unsigned long)knet_state();
     case 38:
@@ -399,7 +402,10 @@ unsigned long sys_call(unsigned long func, unsigned long a1,
     case 45:
         return knet_ping_poll((unsigned)a1, (unsigned long *)a2);
     case 46:
-        return (unsigned long)(long)knet_listen((unsigned)a1);
+        if (knet_listen((unsigned)a1) != 0)
+            return (unsigned long)(long)-1;
+        knet_owner = *(volatile unsigned char *)KW_CURRENT;
+        return 0;
 #endif
     /* ---- 47..51: 郵便受け(src/mbox.c、#112)---- */
     case 47:
@@ -417,6 +423,15 @@ unsigned long sys_call(unsigned long func, unsigned long a1,
         if ((unsigned long)a1 >= KW_NSLOT)
             return 0xFFFFFFFFUL;
         return ((volatile unsigned char *)KW_EXITCODE)[a1];
+#ifdef PLAT_SUBCORE
+    case 61: {
+        /* From the sub-core proxy (#421, arch/esp32-s3/subcore.c): the program
+         * on core 1 has exited.  (60, taking core 1, is caught in crt0.S.) */
+        extern void subcore_done(void);
+        subcore_done();
+        return 0;
+    }
+#endif
     }
     return 0xFFFFFFFFUL;
 }

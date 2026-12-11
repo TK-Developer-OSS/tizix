@@ -114,7 +114,9 @@ int esp_event_post(const char *base, int32_t id, const void *data, size_t size, 
     return 0;
 }
 
-/* mbedtls の多倍長演算(RSA アクセラレータ)の排他とクロック */
+/* mbedtls の多倍長演算(RSA アクセラレータ)の排他とクロック
+ * (ESP32-S3: these come from libesp_security.a with the AES / SHA ones) */
+#ifndef ARCH_ESP32S3
 #include "soc/periph_defs.h"
 extern void periph_module_enable(int);
 extern void periph_module_disable(int);
@@ -125,6 +127,7 @@ void esp_crypto_mpi_enable_periph_clk(int enable)
     if (enable) periph_module_enable(PERIPH_RSA_MODULE);
     else periph_module_disable(PERIPH_RSA_MODULE);
 }
+#endif
 
 /* ---- NVS: 無い ---- */
 #define ESP_ERR_NVS_NOT_INITIALIZED 0x1101

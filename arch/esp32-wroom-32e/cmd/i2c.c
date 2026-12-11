@@ -3,7 +3,7 @@
  *   esp32-i2c scan                     繋がっている 7 ビットアドレスを探す
  *   esp32-i2c read ADDR REG [N]        REG から N バイト読む(既定 1)
  *   esp32-i2c write ADDR BYTE...       バイト列を書く(先頭が REG のことが多い)
- *   先頭に -p SDA SCL でピンを変えられる(既定 SDA=21 SCL=22)。数は 10 進か 0x..。
+ *   先頭に -p SDA SCL でピンを変えられる(既定 SDA=21 SCL=22、S3 は SDA=8 SCL=9)。数は 10 進か 0x..。
  *
  *   オープンドレイン: 0 を出すときだけ出力 0、1 は手を離す(入力 + 内蔵プルアップ。外付け推奨)。
  *   ハードの I2C コントローラは使わない(ピンの自由と、レジスタ手順の少なさを取った)。
@@ -11,7 +11,14 @@
 #include "esp32d.h"
 #include "../cmd/esp32io.h"
 
-static unsigned SDA = 21, SCL = 22;
+#ifdef ARCH_ESP32S3
+#define SDA_DEF 8                               /* S3 has no GPIO22; 8/9 as in the ESP-IDF examples */
+#define SCL_DEF 9
+#else
+#define SDA_DEF 21
+#define SCL_DEF 22
+#endif
+static unsigned SDA = SDA_DEF, SCL = SCL_DEF;
 
 #define T 5                                     /* 半周期 us */
 
@@ -62,7 +69,7 @@ int dev_i2c(int argc, char **argv)
     unsigned addr, i, n;
     const char *why;
 
-    SDA = 21; SCL = 22;                                     /* 既定(esp32d は常駐なので毎回戻す) */
+    SDA = SDA_DEF; SCL = SCL_DEF;      /* 既定(esp32d は常駐なので毎回戻す) */
     if (argc >= 3 && !strcmp(argv[0], "-p")) {
         SDA = (unsigned)num(argv[1]);
         SCL = (unsigned)num(argv[2]);

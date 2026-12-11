@@ -44,8 +44,15 @@ uint64_t os_time_us(void)
 {
     uint32_t ps = irq_off();
     uint32_t d = ccount() - cc_last;
-    us_base += d / 80;
-    cc_last += (d / 80) * 80;
+#ifdef ARCH_ESP32S3
+    /* The S3 runs at 240MHz, or whatever arch/esp32-s3/clock.c got (QEMU stays at the ROM's). */
+    extern uint32_t ets_get_cpu_frequency(void);
+    uint32_t mhz = ets_get_cpu_frequency();
+#else
+    const uint32_t mhz = 80;
+#endif
+    us_base += d / mhz;
+    cc_last += (d / mhz) * mhz;
     uint64_t r = us_base;
     irq_restore(ps);
     return r;

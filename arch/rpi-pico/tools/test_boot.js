@@ -29,7 +29,7 @@ const BUDGET_MS = Number(process.env.TEST_BUDGET_MS || 300000);   /* 実時間�
 const ECHO_PROBE = 'abcdefghijklmnop';
 /* ECHO_PROBE の後に打つ GPIO の確認(builtin の echo / cat と /dev/gpio。SD も外部コマンドも要らない)。
  *   GPIO5 に 1 を書いて読み戻す / SD の SPI ピン(16)は拒否される / 一覧にそのピンが出る */
-const GPIO_PROBE = process.env.TEST_CMDS ? process.env.TEST_CMDS.split(';') : ['echo 1 > /dev/gpio5', 'cat /dev/gpio5', 'echo 1 > /dev/gpio16', 'cat /dev/gpio', 'ls /etc', 'cat /etc/rc'];   /* ]# の後に送り、そのままエコーされるはず */
+const GPIO_PROBE = process.env.TEST_CMDS ? process.env.TEST_CMDS.split(';') : ['echo 1 > /dev/gpio/5', 'cat /dev/gpio/5', 'echo 1 > /dev/gpio/16', 'cat /dev/gpio', 'ls /dev/gpio', 'ls /etc', 'cat /etc/rc'];   /* ]# の後に送り、そのままエコーされるはず */
 
 /* 起動の段階。順序は問わず、全出力に at(正規表現も可)が現れれば PASS。
  *   bad = 現れたら FAIL(「initialized」と出しつつ内部では失敗している類を弾く) */
@@ -48,7 +48,8 @@ const STAGES = [
   { name: 'シェルのプロンプト',          at: ']# ' },
   /* プロンプトの後に 1 文字ずつ打って、エコーが欠けずに返るか(実機で 1 文字おきに落ちた不具合の回帰) */
   { name: '入力が欠けない(エコー)',      at: ECHO_PROBE },
-  { name: 'GPIO 書いて読む(echo > /dev/gpio5)', at: /cat \/dev\/gpio5\r?\n1\r?\n/ },
+  { name: 'GPIO 書いて読む(echo > /dev/gpio/5)', at: /cat \/dev\/gpio\/5\r?\n1\r?\n/ },
+  { name: 'ls /dev/gpio がピンを並べる', at: /ls \/dev\/gpio\r?\n(\d+  0\r?\n){3}/ },
   { name: 'GPIO SD ピンは拒否',         at: 'GPIO16-19 are the SD card SPI (refused)' },
   { name: 'GPIO 一覧',                  at: /pin  dir  val\r?\n0 +in / },
   { name: 'ls /etc(FAT: SD か内蔵 Flash)', at: /ls \/etc\r?\nrc  \d+/ },

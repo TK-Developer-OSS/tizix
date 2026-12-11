@@ -65,6 +65,15 @@ if ARCH == "esp32-wroom-32e":
                   "-monitor", "none"]
     DRIVEB_SIZE = None
 
+# esp32-s3: Espressif QEMU(-machine esp32s3)。esp32-wroom-32e と同じ形(flash 像 1 本)。
+if ARCH == "esp32-s3":
+    DRIVEB = os.path.join(TIZIX, "build", "arch", ARCH, "obj", "flash.bin")
+    CPMSIM_CMD = ["qemu-system-xtensa", "-display", "none", "-machine", "esp32s3",
+                  "-drive", "file=../../build/arch/esp32-s3/obj/flash.bin,if=mtd,format=raw",
+                  "-chardev", "stdio,id=con,signal=off", "-serial", "chardev:con",
+                  "-monitor", "none"]
+    DRIVEB_SIZE = None
+
 # 実機(TIZIX_HW=<TCP ポート>): シミュレータの代わりに python/hwrelay.py を起動する。
 #   hwrelay はそのポートで待ち受け、実機のシリアルを握っている中継(Windows なら
 #   arch/<arch>/tools/hwbridge.ps1)がつないで来たら、標準入出力とソケットを素通しする。

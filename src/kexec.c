@@ -364,6 +364,7 @@ unsigned char kexec_argv(const char *fname, const char *argpack, unsigned char a
     /* #82: 出力ルートを CONSOLE(0)に戻す(z80 の kexec と同じ)。前の占有者が
      * パイプの writer だった枠を再利用すると、出力がパイプへ流れてしまう。 */
     ((volatile unsigned char *)KW_OUTROUTE)[n] = 0;
+    redir_inherit(*(volatile unsigned char *)KW_CURRENT, n);   /* #421: `cmd > f` の cmd にだけ効かせる */
     for (j = 1; j < need; j++)
         pid[n + j] = PID_CONT;             /* 先に続きを予約してから先頭を立てる(走り出すのは先頭) */
     pid[n] = n;

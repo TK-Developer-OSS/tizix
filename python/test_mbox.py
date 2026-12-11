@@ -104,8 +104,14 @@ time.sleep(0.5)
 out = run("mbtest c up again")
 check("受け手が居なくなったら -1", "no mailbox up" in out, out)
 
-time.sleep(3.0)          # z 300 & の終わりを待つ
-out = run("ps")
+# z 300 & の終わりを待つ(300 tick = 3 秒。QEMU の esp32s3 は時計が実時間の半分ほどで進むので、
+# 決め打ちの 3 秒ではなく、居なくなるまで最大 10 秒見る)
+t_end = time.time() + 10.0
+while True:
+    time.sleep(1.0)
+    out = run("ps")
+    if "mbtest" not in out or time.time() > t_end:
+        break
 check("後に残るプロセスが無い", "mbtest" not in out, out)
 
 proc.kill()

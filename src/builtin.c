@@ -244,8 +244,8 @@ extern int pico_builtin(const char *cmd, const char *arg);
 extern int pico_builtin_is(const char *cmd);
 
 /* SD も外部コマンド(plat_load が未実装)も無くても /dev を触れるための最小の echo / cat。
- *   echo 1 > /dev/gpio5     … 出力は sh のリダイレクトが /dev/gpio へ渡す(fatcmd.c)
- *   cat /dev/gpio5          … /dev/gpio[N] は gpio_read、それ以外は FAT のファイル */
+ *   echo 1 > /dev/gpio/5    … 出力は sh のリダイレクトが /dev/gpio へ渡す(fatcmd.c)
+ *   cat /dev/gpio/5         … /dev/gpio[/N] は gpio_read、それ以外は FAT のファイル */
 static int cmd_echo(const char *arg)
 {
     kprintf("%s\n", arg);

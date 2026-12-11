@@ -41,7 +41,7 @@
 #define VT_DEV_UART  4   /* /dev/uart   (将来)                    */
 #define VT_FD        5   /* /dev/fdN    パイプ端点(socket 段で使用) */
 #define VT_DEV_FDA   6   /* /dev/fda  生ブロックデバイス(cpmsim drive A = boot/kernel) */
-#define VT_DEV_GPIO  8   /* /dev/gpio, /dev/gpioN (rpi-pico。dev_ops 経由)        */
+#define VT_DEV_GPIO  8   /* /dev/gpio, /dev/gpio/N(PLAT_GPIODEV。dev_ops 経由) */
 #define VT_DEV_FDB   7   /* /dev/fdb  生ブロックデバイス(cpmsim drive B = FAT ボリューム) */
 
 #define VT_NOPARENT  0xFF   /* 親なし(root)                       */

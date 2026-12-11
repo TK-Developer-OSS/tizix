@@ -25,10 +25,8 @@ static unsigned put_num(char *out, unsigned max, unsigned n, unsigned v)
 int gpio_name_to_pin(const char *c)
 {
     unsigned v = 0;
-    if (c[0] != 'g' || c[1] != 'p' || c[2] != 'i' || c[3] != 'o')
-        return -1;
-    c += 4;
-    if (*c == 0 || *c == '/')
+    if (c[0] == 'g' && c[1] == 'p' && c[2] == 'i' && c[3] == 'o' &&
+        (c[4] == 0 || c[4] == '/'))
         return GPIO_ALL;
     if (*c < '0' || *c > '9')
         return -1;

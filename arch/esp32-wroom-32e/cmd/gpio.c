@@ -22,7 +22,7 @@ int dev_gpio(int argc, char **argv)
 
     if (argc == 0) {
         printf("pin  dir  val\n");
-        for (p = 0; p < 40; p++) {
+        for (p = 0; p < NPINS; p++) {
             if (pin_check(p, 0))
                 continue;
             printf("%u%s%s  %u\n", p, p < 10 ? "    " : "   ", pin_is_output(p) ? "out" : "in ",

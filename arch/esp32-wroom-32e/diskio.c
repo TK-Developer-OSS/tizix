@@ -85,7 +85,14 @@ static unsigned char flash_write(unsigned long addr, const unsigned long *src, u
 /* ebuf は 1 個しか無いので、1 セクタぶんの処理の間は割込みを止める(syscall の途中で
  * IRQ_ON 済みのプロセスが切り替えられ、別のプロセスのディスク操作に ebuf を
  * 書き換えられるのを防ぐ)。入ったときの PS を控えて、出るときにそのまま戻す。 */
-#ifdef PLAT_WIFI
+#if defined(PLAT_WIFI) && defined(ARCH_ESP32S3)
+/* ESP32-S3: the cache is stopped the same way, by arch/esp32-s3/kmain.c. */
+extern int esp32_cache_mapped;
+extern void esp32s3_cache_off(void);
+extern void esp32s3_cache_on(void);
+#define CACHE_OFF()  do { if (esp32_cache_mapped) esp32s3_cache_off(); } while (0)
+#define CACHE_ON()   do { if (esp32_cache_mapped) esp32s3_cache_on(); } while (0)
+#elif defined(PLAT_WIFI)
 /* WiFi 入りでは flash からも命令を読む(キャッシュ)。SPI1 で flash を読み書きしている間に
  * キャッシュが同じ flash を読みに行かないよう、その間はキャッシュを止める(ESP-IDF と同じ)。
  * 止めている間に走るのは IRAM のもの(このファイル・console.c・ROM)だけ。 */

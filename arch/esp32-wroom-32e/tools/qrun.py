@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""qrun.py - QEMU(-machine esp32)で tizix を起動し、コマンドを順に打って端末出力を出す
+"""qrun.py - QEMU(-machine esp32。環境変数 QEMU_MACHINE で替える: esp32s3 など)で tizix を起動し、コマンドを順に打って端末出力を出す
 
     qrun.py FLASH.bin [-t 秒] CMD...
 
@@ -11,6 +11,7 @@
 
   flash への書き込みは FLASH.bin の隣の写し(.run)に行うので、元の像は変わらない。
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -31,7 +32,7 @@ def main():
     work = flash + ".run"
     shutil.copyfile(flash, work)
     p = subprocess.Popen(
-        ["qemu-system-xtensa", "-display", "none", "-machine", "esp32",
+        ["qemu-system-xtensa", "-display", "none", "-machine", os.environ.get("QEMU_MACHINE", "esp32"),
          "-drive", "file=%s,if=mtd,format=raw" % work,
          "-serial", "stdio", "-monitor", "none"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)

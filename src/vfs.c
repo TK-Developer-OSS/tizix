@@ -19,7 +19,7 @@
 #include "kmem.h"
 #include "vfs.h"
 #include "dev.h"
-#if defined(ARCH_RPI_PICO)
+#if defined(PLAT_GPIODEV)
 #include "gpiodev.h"
 #endif
 #include "io.h"      /* kprintf(vfs_ls_children / vfs_dump) */
@@ -43,8 +43,8 @@ typedef char kw_vnode_fits[(sizeof(struct vnode) * KW_VTREE_N <= KW_VTREE_SIZE) 
 
 /* 固定ノード数。idx 0..VFIXED-1 は vfs_init が焼く。VFIXED.. が動的 fd 端点。
  * 0="/" 1=/dev 2=/dev/null 3=/dev/fda 4=/dev/fdb */
-#if defined(ARCH_RPI_PICO)
-#define VFIXED  6      /* 5 = /dev/gpio(固定)。3,4 = fda / fdb(SD があるときだけ有効) */
+#if defined(PLAT_GPIODEV)
+#define VFIXED  6      /* 5 = /dev/gpio(固定、PLAT_GPIODEV のアーキ)。pico の 3,4 = fda / fdb は SD があるときだけ有効 */
 #else
 #define VFIXED  5
 #endif
@@ -100,6 +100,8 @@ void vfs_init(void)
     /* SD カードが無いと fda / fdb は実体を持たない。マウント成功後に vfs_sd_attach()。 */
     VTREE[3].type = VT_FREE; VTREE[3].parent = VT_NOPARENT; VTREE[3].name[0] = 0;
     VTREE[4].type = VT_FREE; VTREE[4].parent = VT_NOPARENT; VTREE[4].name[0] = 0;
+#endif
+#if defined(PLAT_GPIODEV)
     VTREE[5].type = VT_DEV_GPIO; VTREE[5].parent = DEV_IDX; vname_set(&VTREE[5], "gpio");
     VTREE[5].data = (void*)dev_lookup("gpio");
 #endif
@@ -123,10 +125,6 @@ static int find_child(unsigned char parent, const char *comp)
         if (VTREE[i].type == VT_FREE) continue;
         if (VTREE[i].parent != parent) continue;
         if (vname_eq(&VTREE[i], comp)) return i;
-#if defined(ARCH_RPI_PICO)
-        /* /dev/gpioN は /dev/gpio の別名(ピン番号はパスから取る。gpio_name_to_pin) */
-        if (VTREE[i].type == VT_DEV_GPIO && gpio_name_to_pin(comp) >= 0) return i;
-#endif
     }
     return -1;
 }
@@ -143,6 +141,18 @@ int vfs_lookup(const char *path)
         int nxt;
         /* 空コンポーネント("//" や末尾 '/')はスキップ */
         if (*p == '/') { p++; continue; }
+#if defined(PLAT_GPIODEV)
+        /* /dev/gpio/N: ピンは vtree のノードにせず、/dev/gpio のノードが受ける
+         * (ピン番号はパスの末尾から取る。gpio_name_to_pin)。N は最後のコンポーネントだけ。 */
+        if (VTREE[cur].type == VT_DEV_GPIO) {
+            const char *q = p;
+            int pin = gpio_name_to_pin(p);
+            if (pin < 0 || pin == GPIO_ALL || (unsigned)pin >= gpio_npins()) return -1;
+            while (*q && *q != '/') q++;
+            while (*q == '/') q++;
+            return *q ? -1 : cur;
+        }
+#endif
         nxt = find_child((unsigned char)cur, p);
         if (nxt < 0) return -1;
         cur = nxt;
@@ -196,6 +206,9 @@ int vfs_dir_next(unsigned char parent, unsigned char *slot, char *name)
             name[k] = VTREE[i].name[k];
         name[k] = 0;
         *slot = (unsigned char)(i + 1);
+#if defined(PLAT_GPIODEV)
+        if (VTREE[i].type == VT_DEV_GPIO) return 2;     /* /dev/gpio はピンを並べるディレクトリ */
+#endif
         return (VTREE[i].type == VT_DIR) ? 2 : 1;
     }
     *slot = VTREE_N;

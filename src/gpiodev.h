@@ -10,8 +10,9 @@
  *     PIN 0|1                出力にして書く
  *     PIN toggle             出力を反転
  *     PIN in [up|down]       入力にする
- *   builtin の pico-gpio と /dev/gpio に同じ文字列が通る。/dev/gpioN は PIN を
- *   パス側が持つので、書き込む語は "1" "toggle" "in up" だけ。
+ *   builtin の pico-gpio と /dev/gpio に同じ文字列が通る。/dev/gpio/N は PIN を
+ *   パス側が持つので、書き込む語は "1" "toggle" "in up" だけ(mcu/ の /dev/gpio/N と同じ形)。
+ *   ls /dev/gpio はピン番号を並べる。
  *
  *   ハード側(arch/<arch>/gpio_hw.c)が下の hook を実装する。名前と意味は
  *   esp32io.h の pin_* と揃えてある(esp32 側が将来この core に乗り換えられる)。
@@ -32,10 +33,11 @@ void        pin_pull(unsigned p, int pull);         /* 0 なし / 1 上 / 2 下 
  * 結果の文字列(あれば)を out に入れる。戻り: 0 = OK / 1 = エラー(out に理由)。 */
 int gpio_exec(int pin, const char *line, char *out, unsigned max);
 
-/* /dev/gpio[N] の読み。pin=GPIO_ALL で一覧。out に文字列。長さを返す。 */
+/* /dev/gpio と /dev/gpio/N の読み。pin=GPIO_ALL で一覧。out に文字列。長さを返す。 */
 int gpio_read(unsigned pin, char *out, unsigned max);
 
-/* "gpio15" "gpio" などの名前(コンポーネント)を調べる。戻り: 0..=ピン / GPIO_ALL / -1 */
+/* パスの 1 コンポーネントを調べる。"gpio"(/dev/gpio 自体)は GPIO_ALL、"15"(/dev/gpio/15)は 15、
+ * それ以外は -1。 */
 int gpio_name_to_pin(const char *comp);
 
 #endif

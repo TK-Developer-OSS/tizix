@@ -224,6 +224,12 @@ exc_entry:
     SPILL_ALL_WINDOWS
     addi    a1, a1, -CTX_SIZE
 
+#ifdef PLAT_SUBCORE
+    /* The second core (#421, arch/esp32-s3/subcore.c) has its own path. */
+    rsr.prid a2
+    extui   a2, a2, 13, 1
+    bnez    a2, exc_c1
+#endif
     l32i    a2, a1, CTX_CAUSE
     beqi    a2, 4, exc_irq              /* Level1Interrupt */
     beqi    a2, 1, exc_syscall          /* SyscallCause */
@@ -237,8 +243,16 @@ exc_entry:
     j       exc_exit
 
 exc_irq:
+    /* The C of an interrupt runs on its own stack (irq_stk), not on the
+     * interrupted program's: it always runs to the end with interrupts off,
+     * and it used to take a few hundred bytes from whatever process happened
+     * to be running (tzsh, whose stack is nearly full, lost its argv strings
+     * to it; #421).  Only the frame stays on the process's stack.
+     * a3 survives the call4s (the callee's window starts at a4). */
+    mov     a3, a1
+    movi    a1, irq_stk_top
     call4   esp32_irq                   /* タイマなら tick を進める(kmain.c) */
-    mov     a6, a1
+    mov     a6, a3
     call4   sched_tick_sp               /* src/kernel.c: 今の SP を控え、次の SP を返す */
     mov     a1, a6
     j       exc_restore
@@ -253,6 +267,10 @@ exc_syscall:
     l32i    a2, a1, CTX_A(2)
     beqz    a2, exc_exit
     beqi    a2, -1, exc_yield
+#ifdef PLAT_SUBCORE
+    movi    a3, 60                      /* hand the program to the second core */
+    beq     a2, a3, exc_subtake
+#endif
     mov     a6, a2
     l32i    a7, a1, CTX_A(3)
     l32i    a8, a1, CTX_A(4)
@@ -261,6 +279,21 @@ exc_syscall:
     call4   sys_call
     s32i    a6, a1, CTX_A(2)
     j       exc_restore
+
+#ifdef PLAT_SUBCORE
+exc_subtake:
+    mov     a6, a1
+    call4   subcore_take                /* the proxy's frame, or a1 with a2 = -1 */
+    mov     a1, a6
+    j       exc_restore
+
+exc_c1:
+    mov     a6, a1
+    call4   subcore_exc                 /* 0 = back to the program, 1 = it is over */
+    beqz    a6, exc_restore
+    movi    a2, c1_start
+    jx      a2
+#endif
 
 exc_yield:
     mov     a6, a1
@@ -273,6 +306,7 @@ exc_exit:
     call4   sched_exit_sp               /* 今の枠を空けて、次の SP を返す */
     mov     a1, a6
 
+    .global exc_restore
 exc_restore:
     /* EXCM を立ててから(以後レベル 1 は入らない)ループレジスタと EPC1 を戻す。
      * rfe が EXCM を落とすので、戻った先の PS はフレームに控えた値になる。
@@ -345,3 +379,7 @@ vec_fatal:
 exc_stk:
     .space  1024
 exc_stk_top:
+    .align  16
+irq_stk:
+    .space  2048
+irq_stk_top:

@@ -37,13 +37,16 @@ static const struct dev_ops null_ops = {
     null_open, null_read, null_write, null_close, null_ioctl
 };
 
-#if defined(ARCH_RPI_PICO)
-/* /dev/gpio, /dev/gpioN(pico)。open は pin を返し(GPIO_ALL=一覧)、sysfile が
+#if defined(PLAT_GPIODEV)
+/* /dev/gpio, /dev/gpio/N(PLAT_GPIODEV)。open は pin を返し(GPIO_ALL=一覧)、sysfile が
  * 開いている枠の番号を (slot << 16) で足して read / write / close に渡す。
- * 読みは 1 回分の文字列を返して EOF(cat が回る)。書きは 1 write = 1 命令。 */
+ * 読みは 1 回分の文字列を、読み手の大きさに合わせて続きから返し、終わったら EOF(cat が回る。
+ * 外部コマンドの cat は小分けに読むので、一覧が途中で切れないよう位置を覚えておく)。
+ * 書きは 1 write = 1 命令。 */
 #include "gpiodev.h"
 #define GPIO_NSLOT 6
-static unsigned char gpio_rdone[GPIO_NSLOT];
+#define GPIO_RDMAX 768          /* 一覧(esp32-s3 は 43 ピン x 13 字ほど)が入る大きさ */
+static unsigned short gpio_roff[GPIO_NSLOT];
 
 static int gpio_open(const char *path, int flags)
 {
@@ -59,14 +62,17 @@ static int gpio_open(const char *path, int flags)
 }
 static int gpio_rd(int fd, void *buf, unsigned n)
 {
-    char tmp[512];
+    char tmp[GPIO_RDMAX];
     unsigned slot = (unsigned)fd >> 16, pin = (unsigned)fd & 0xFFFF, len, i;
-    if (slot >= GPIO_NSLOT || gpio_rdone[slot])
+    if (slot >= GPIO_NSLOT)
         return 0;
-    gpio_rdone[slot] = 1;
     len = (unsigned)gpio_read(pin, tmp, sizeof tmp);
+    if (gpio_roff[slot] >= len)
+        return 0;
+    len -= gpio_roff[slot];
     if (len > n) len = n;
-    for (i = 0; i < len; i++) ((char *)buf)[i] = tmp[i];
+    for (i = 0; i < len; i++) ((char *)buf)[i] = tmp[gpio_roff[slot] + i];
+    gpio_roff[slot] += (unsigned short)len;
     return (int)len;
 }
 static int gpio_wr(int fd, const void *buf, unsigned n)
@@ -81,7 +87,7 @@ static int gpio_wr(int fd, const void *buf, unsigned n)
 static int gpio_cl(int fd)
 {
     unsigned slot = (unsigned)fd >> 16;
-    if (slot < GPIO_NSLOT) gpio_rdone[slot] = 0;
+    if (slot < GPIO_NSLOT) gpio_roff[slot] = 0;
     return 0;
 }
 static const struct dev_ops gpio_ops = {
@@ -94,7 +100,7 @@ static const struct dev_ops gpio_ops = {
  * (#32 で z80pack / z80board が (B) へ移行。m68k-mega 以降のポートも同じ)。 */
 static const struct dev dev_tbl[] = {
     { "null", &null_ops },
-#if defined(ARCH_RPI_PICO)
+#if defined(PLAT_GPIODEV)
     { "gpio", &gpio_ops },
 #endif
     { 0, 0 }

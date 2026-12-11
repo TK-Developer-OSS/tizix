@@ -75,6 +75,8 @@ extern void ktls_end(int notify);
 
 /* ---------------- syscall 側(コマンドのスロットから) ---------------- */
 
+unsigned char knet_owner;          /* src/knet.h */
+
 int knet_connect(const char *hostport, unsigned flags)
 {
     unsigned i;

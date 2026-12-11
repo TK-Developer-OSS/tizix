@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # test_mcpd.py - MCP サーバ mcpd(#110)。esp32 の実機(TIZIX_HW)だけ。QEMU は WiFi が無いので SKIP。
 #
-#   使い方: TIZIX_ARCH=esp32-wroom-32e TIZIX_HW=47001 python3 python/test_mcpd.py
+#   使い方: TIZIX_HW=47001 python3 python/test_mcpd.py [esp32-wroom-32e|esp32-s3]
+#   (S3 は Linux から arch/esp32-s3/tools/hwbridge.py 47001 を並べて起動)
 #   実機で `mcpd &` を起こし、ifconfig で IP を見て、rocky9 から HTTP の POST で JSON-RPC を投げる:
 #     initialize / notifications/initialized(202)/ tools/list / tools/call(run・list_dir・write_file・
 #     read_file・esp32_device)/ 知らないメソッド / GET(405)
@@ -138,7 +139,8 @@ check("write_file", text is not None and "wrote 18 bytes" in text, res)
 text, res = tool("read_file", {"path": "/mcp-test.txt"})
 check("read_file で書いたものが読める", text == 'hello "mcp"\nline2\n', res)
 tool("run", {"command": "rm /mcp-test.txt"})
-text, res = tool("esp32_device", {"request": "gpio 6 1"})
+FLASH_PIN = 30 if os.environ["TIZIX_ARCH"] == "esp32-s3" else 6   # a SPI flash pin (refused)
+text, res = tool("esp32_device", {"request": "gpio %d 1" % FLASH_PIN})
 check("esp32_device(拒否の文言が esp32d から届く)", text is not None and "refused" in text and res.get("isError"), res)
 text, res = tool("esp32_device", {"request": "rgb green"})
 check("esp32_device rgb green", text is not None and not res.get("isError"), res)

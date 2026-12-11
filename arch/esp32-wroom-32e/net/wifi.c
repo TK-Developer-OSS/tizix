@@ -161,6 +161,16 @@ void plat_late_init(void)
         cfg = d;
     }
     cfg.nvs_enable = 0;
+#ifdef ARCH_ESP32S3
+    /* The S3 libraries are built with 8 static TX buffers and an RX BA window
+     * of 16; that left too little heap for TLS (two 16KB record buffers).
+     * Use the 32E's settings: dynamic TX buffers, RX BA window 6. Keep the
+     * TX cache buffers: with cache_tx_buf_num = 0 the 4-way handshake timed
+     * out (reason 15). */
+    cfg.tx_buf_type = 1;
+    cfg.dynamic_tx_buf_num = 32;
+    cfg.rx_ba_win = 6;
+#endif
     esp_wifi_internal_set_log_level(WIFI_LOG_ERROR);
     /* ESP-IDF の部品の ESP_LOG は newlib の stdout へ出る。バッファされたままだと、ずっと後の
      * 別の行に混ざって出てきた(起動時の phy_init の行が TLS の失敗のときに出た)→ バッファしない。
@@ -168,6 +178,15 @@ void plat_late_init(void)
     setvbuf(stdout, NULL, _IONBF, 0);
     esp_log_level_set("phy_init", ESP_LOG_NONE);
     esp_log_level_set("esp-x509-crt-bundle", ESP_LOG_NONE);
+#ifdef ARCH_ESP32S3
+    /* The S3's WiFi power domain is off and isolated after reset; ESP-IDF's
+     * esp_wifi_init turns it on before esp_wifi_init_internal (libesp_phy.a).
+     * Without it the MAC never answers (hal_init waits for ever). */
+    {
+        extern void esp_wifi_power_domain_on(void);
+        esp_wifi_power_domain_on();
+    }
+#endif
     if ((r = esp_wifi_init_internal(&cfg)) != ESP_OK) { net_log("wifi: init failed (%d)", (int)r); return; }
     if ((r = esp_supplicant_init()) != ESP_OK) { net_log("wifi: supplicant failed (%d)", (int)r); return; }
     esp_wifi_set_mode(WIFI_MODE_STA);

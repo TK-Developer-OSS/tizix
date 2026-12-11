@@ -11,6 +11,10 @@
 #ifndef ESP32IO_H
 #define ESP32IO_H
 
+#ifdef ARCH_ESP32S3
+#include "../../esp32-s3/cmd/esp32io.h"     /* the S3 registers and pin rules */
+#else
+
 #define REG(a)              (*(volatile unsigned long *)(a))
 
 #define GPIO_BASE           0x3FF44000UL
@@ -46,6 +50,8 @@ static const unsigned short iomux_off[40] = {
     0x00, 0x7C, 0x80, 0x8C, 0x00, 0x24, 0x28, 0x2C, 0x00, 0x00,   /* 20-29 */
     0x00, 0x00, 0x1C, 0x20, 0x14, 0x18, 0x04, 0x08, 0x0C, 0x10,   /* 30-39 */
 };
+#define NPINS               40
+#define pin_exists(p)       ((p) < NPINS && iomux_off[p] != 0)
 
 /* RTC 系のピン(IO_MUX のプルアップ / ダウンが効かない。ADC / タッチの道もこちら) */
 static int pin_is_rtc(unsigned p)
@@ -137,5 +143,7 @@ static void udelay(unsigned us)
     __asm__ volatile ("rsr.ccount %0" : "=r"(t0));
     do { __asm__ volatile ("rsr.ccount %0" : "=r"(t)); } while (t - t0 < (unsigned long)us * 80);
 }
+
+#endif /* !ARCH_ESP32S3 */
 
 #endif

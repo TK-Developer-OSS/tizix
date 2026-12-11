@@ -205,7 +205,7 @@ if [ -n "$ESP_SKIP" ]; then
 else
     echo "=== esp32-wroom-32e (QEMU) ==="
     if make -C "$TIZIX/arch/esp32-wroom-32e" > "$LOGDIR/esp32_make.log" 2>&1; then
-        for t in $FLAT32_TESTS test_esp32d test_multislot; do
+        for t in $FLAT32_TESTS test_esp32d test_multislot test_dev_gpio test_subcore; do
             printf '  %-16s ' "$t"
             if TIZIX_ARCH=esp32-wroom-32e timeout 400 python3 "$TIZIX/python/$t.py" esp32-wroom-32e \
                     > "$LOGDIR/esp32_$t.log" 2>&1; then
@@ -217,6 +217,37 @@ else
         done
     else
         echo "  make -C arch/esp32-wroom-32e が失敗($LOGDIR/esp32_make.log)"
+        rc=1
+    fi
+fi
+
+# esp32-s3(Espressif QEMU、-machine esp32s3)。esp32-wroom-32e と同じテスト。
+# REGRESS_SKIP_ESP32S3=1 で省略できる。
+ESPS3_SKIP=
+if [ -n "${REGRESS_SKIP_ESP32S3:-}" ]; then
+    ESPS3_SKIP="REGRESS_SKIP_ESP32S3 が立っている"
+elif ! command -v xtensa-esp32s3-elf-gcc > /dev/null 2>&1; then
+    ESPS3_SKIP="xtensa-esp32s3-elf-gcc が無い"
+elif ! command -v qemu-system-xtensa > /dev/null 2>&1; then
+    ESPS3_SKIP="qemu-system-xtensa が無い"
+fi
+if [ -n "$ESPS3_SKIP" ]; then
+    echo "=== esp32-s3 (QEMU) === SKIP: $ESPS3_SKIP"
+else
+    echo "=== esp32-s3 (QEMU) ==="
+    if make -C "$TIZIX/arch/esp32-s3" > "$LOGDIR/esp32s3_make.log" 2>&1; then
+        for t in $FLAT32_TESTS test_esp32d test_multislot test_dev_gpio test_subcore; do
+            printf '  %-16s ' "$t"
+            if TIZIX_ARCH=esp32-s3 timeout 400 python3 "$TIZIX/python/$t.py" esp32-s3 \
+                    > "$LOGDIR/esp32s3_$t.log" 2>&1; then
+                echo "PASS"
+            else
+                echo "FAIL  ($LOGDIR/esp32s3_$t.log)"
+                rc=1
+            fi
+        done
+    else
+        echo "  make -C arch/esp32-s3 が失敗($LOGDIR/esp32s3_make.log)"
         rc=1
     fi
 fi

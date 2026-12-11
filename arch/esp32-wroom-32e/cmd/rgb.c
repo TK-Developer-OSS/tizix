@@ -1,6 +1,6 @@
 /* esp32-rgb(esp32d の中の処理、#112。コマンド esp32-rgb は cmd/client.c が依頼を出すだけ): WS2812(NeoPixel)1 個に色を出す。
  *
- *   esp32-rgb R G B [PIN]       0〜255 で色を出す(既定 PIN 16)
+ *   esp32-rgb R G B [PIN]       0〜255 で色を出す(既定 PIN 16、S3 は 48)
  *   esp32-rgb red|green|blue|yellow|cyan|magenta|white [PIN]   控えめの明るさ(20/255)で
  *   esp32-rgb off [PIN]         消す
  *
@@ -26,6 +26,11 @@ static unsigned long ccount(void)
  *   RTC_CNTL_CLK_CONF の SOC_CLK_SEL(bit 28-27): 0 = 水晶 / 1 = PLL
  *   PLL のとき DPORT_CPU_PER_CONF の CPUPERIOD_SEL(bit 1-0): 0 = 80 / 1 = 160 / 2 = 240MHz
  *   水晶のときは 40MHz(WROOM-32E。前置分周は ROM の既定の 0 のまま) */
+#ifdef ARCH_ESP32S3
+#define cycles_per_us cpu_mhz                   /* cmd/esp32io.h (S3) */
+#define RGB_PIN 48                              /* ESP32-S3 DevKitC-1 / Freenove S3: WS2812 on GPIO48 */
+#else
+#define RGB_PIN 16
 #define RTC_CNTL_CLK_CONF   0x3FF48070UL
 #define DPORT_CPU_PER_CONF  0x3FF0003CUL
 static unsigned long cycles_per_us(void)
@@ -35,6 +40,7 @@ static unsigned long cycles_per_us(void)
         return pll[REG(DPORT_CPU_PER_CONF) & 3];
     return 40;
 }
+#endif
 
 static void send(unsigned p, const unsigned char *grb, unsigned n, unsigned long mhz)
 {
@@ -73,7 +79,7 @@ static const struct { const char *name; unsigned char r, g, b; } named[] = {
 
 int dev_rgb(int argc, char **argv)
 {
-    unsigned p = 16, k, r, g, b;
+    unsigned p = RGB_PIN, k, r, g, b;
     unsigned char grb[3];
     unsigned long mhz;
     const char *why;

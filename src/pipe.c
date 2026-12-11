@@ -27,6 +27,9 @@
 #include "kexec.h"      /* kexec_argv */
 #include "io.h"         /* con_break */
 #include "pipe.h"
+#ifdef PLAT_NET
+#include "knet.h"
+#endif
 
 #if 1   /* x86-ia16 も本体を使う(2026-10-18。以前は no-op スタブだった) */
 
@@ -291,6 +294,21 @@ static void pipe_fname(char *dst, const char *name)
 static void kill_proc(volatile unsigned char *pid, unsigned char blk)
 {
     if (blk == 0 || blk > PROC_BLOCK_MAX) return;
+#ifdef PLAT_NET
+    if (knet_owner == blk) {            /* as proc_release: its connection goes too */
+        knet_owner = 0;
+        knet_close();
+    }
+#endif
+#ifdef PLAT_SUBCORE
+    {   /* as proc_release: a program on the second core in this slot is stopped (#421) */
+        extern void subcore_kill(unsigned char n);
+        subcore_kill(blk);
+    }
+#endif
+#if defined(PLAT_FLAT32)
+    redir_drop(blk);
+#endif
     pid[blk] = 0;
     while (++blk <= PROC_BLOCK_MAX && pid[blk] == PID_CONT)
         pid[blk] = 0;
