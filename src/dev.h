@@ -34,6 +34,13 @@ struct dev {
 /* デバイス検索。見つからなければ 0。 */
 const struct dev *dev_lookup(const char *name);
 
+#if defined(PLAT_DEVD)
+/* /dev/rgb (#419): one line "R G B [PIN]" (0..255 each) is passed to the driver
+ * process PLAT_DEVD by mailbox, as the request "rgb\0R\0G\0B\0[PIN\0]" (the
+ * same request esp32-rgb makes).  0 = done; otherwise out holds the message. */
+int rgb_exec(const char *line, char *out, unsigned max);
+#endif
+
 /* ---- (B) 生ブロックデバイス直接呼び (#32, z80pack) ---- */
 
 /* ★DRIVER(block1)は 0x9000 から **ちょうど 4096 バイトしかロードされない**

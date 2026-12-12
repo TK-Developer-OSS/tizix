@@ -2,7 +2,7 @@
 # test_tzsh.py - tzsh(シェルスクリプト専門のシェル、#111)
 #
 #   使い方: python3 python/test_tzsh.py [esp32-wroom-32e|m68k-mega](既定 esp32-wroom-32e)
-#   スクリプトはディスクの /usr/share/tzsh/test1.sh(user/tzsh/test1.sh)。while / for / case / if-elif-else /
+#   スクリプトはディスクの /root/tzsh/test1.sh(user/tzsh/test1.sh)。while / for / case / if-elif-else /
 #   && || ! / break continue / 外部コマンドの終了コード / > >> < / | / ${} / $(( )) / exit を一通り通す。
 #   終了コードは tzsh の中から別の tzsh を起こして $? で見る(sh には $? が無い)。
 import os
@@ -62,7 +62,7 @@ def check(name, cond, detail=""):
 boot = read_until("]# ", 30.0)
 check("boot prompt", boot.endswith("]# "), boot[-80:])
 
-out = run("tzsh /usr/share/tzsh/test1.sh foo")
+out = run("tzsh /root/tzsh/test1.sh foo")
 lines = [l.strip() for l in out.split("\n")]
 for want, name in [
     ("i=5", "while と $(( ))"),
@@ -86,10 +86,10 @@ for want, name in [
     check(name, want in lines, out)
 check("エラーが出ていない", "tzsh:" not in out, out)
 
-out = run("tzsh /usr/share/tzsh/test2.sh")                # 中で別の tzsh を起こす
+out = run("tzsh /root/tzsh/test2.sh")                # 中で別の tzsh を起こす
 check("exit 7 → 呼んだ側の $? = 7", "rc=7" in out, out)
 check("引数 2 個 → argc2", "argc2" in out, out)
-out = run("tzsh /usr/share/tzsh/test3.sh")
+out = run("tzsh /root/tzsh/test3.sh")
 check("入れ子のリダイレクトは断る", "nested redirection" in out and "inner" not in out, out)
 out = run("tzsh -c 'nosuchcmd; echo rc=$?'")
 check("見つからないコマンドは 127", "rc=127" in out and "not found" in out, out)

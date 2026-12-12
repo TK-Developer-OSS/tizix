@@ -110,6 +110,7 @@
 #define PLAT_SLOT_ADDR(n) (PROC_DATA_BASE + ((unsigned long)(n) - 1UL) * PROC_DATA_SIZE)
 #define PROC_SLOT_KB      32
 #define PLAT_GPIODEV      1   /* /dev/gpio, /dev/gpio/N (src/gpiodev.c + gpio_hw.c) */
+#define PLAT_DEVD         "esp32d" /* /dev/rgb: writes go to this driver process by mailbox (src/dev.c, #419) */
 
 /* 割込みの禁止/許可。PS.INTLEVEL を上げ下げする(15 = 全部止める、0 = 全部通す)。
  * rsil は旧値をレジスタへ返す命令なので捨て場の変数を 1 個使う。 */

@@ -121,6 +121,7 @@
 #define PLAT_SLOT_ADDR(n) (PROC_DATA_BASE + ((unsigned long)(n) - 1UL) * PROC_DATA_SIZE)
 #define PROC_SLOT_KB      32
 #define PLAT_GPIODEV      1   /* /dev/gpio, /dev/gpio/N (src/gpiodev.c + gpio_hw.c) */
+#define PLAT_DEVD         "esp32d" /* /dev/rgb: writes go to this driver process by mailbox (src/dev.c, #419) */
 
 #define IRQ_OFF()  do { unsigned long _ps; \
                         __asm__ volatile ("rsil %0, 15" : "=r"(_ps) :: "memory"); } while (0)

@@ -12,6 +12,7 @@
 #if defined(PLAT_GPIODEV)
 #include "gpiodev.h"
 #endif
+#include "dev.h"        /* rgb_exec (/dev/rgb, #419) */
 #include "vfs.h"        /* VFS 一本化: パスは vfs_resolve で backend 振り分け */
 
 static FATFS fs;                 /* the mounted volume (static: ~560B in TINY) */
@@ -444,6 +445,16 @@ int redir_begin(const char *fname, unsigned char append)   /* 0=ok, -1=fail */
             redir_enable(1);
             return 0;
         }
+#if defined(PLAT_DEVD)
+        if (v >= 0 && vfs_node_type(v) == VT_DEV_RGB) {  /* echo R G B > /dev/rgb (#419) */
+            redir_len = 0;
+            redir_dev = 2;
+            redir_active = 1;
+            SET_OWNER(redir_owner);
+            redir_enable(1);
+            return 0;
+        }
+#endif
     }
 #endif
     if (vfs_resolve(fname) != VFS_FAT) {
@@ -467,8 +478,22 @@ void redir_end(void)
 #if defined(PLAT_GPIODEV)
         if (redir_dev) {
             char out[64];
+            unsigned char d = redir_dev;
             redir_line[redir_len] = 0;
             redir_dev = 0;
+#if defined(PLAT_DEVD)
+            if (d == 2) {
+                /* Let go of the one redirection first: rgb_exec sleeps until
+                 * esp32d replies, and another > must not be refused meanwhile. */
+                char line[sizeof redir_line];
+                unsigned i;
+                for (i = 0; i <= redir_len; i++) line[i] = redir_line[i];
+                redir_active = 0;
+                if (rgb_exec(line, out, sizeof out))
+                    kprintf("%s\n", out);
+                return;
+            }
+#endif
             if (gpio_exec(redir_pin, redir_line, out, sizeof out))
                 kprintf("%s\n", out);
         } else

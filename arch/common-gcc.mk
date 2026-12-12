@@ -75,7 +75,7 @@ $(OBJ)/ucmd_%.o: $(TZSRC)/%.c $(UHDRS) | $(OBJ)
 	$(CC) $(UCFLAGS) -c -o $@ $<
 
 USERBINS = $(foreach c,$(UCMDS),$(OBJ)/$(c).bin)
-# tzsh の例と回帰用スクリプト(#111)。ディスクの /usr/share/tzsh/ に置く
+# tzsh の例と回帰用スクリプト(#111)。ディスクの /root/tzsh/ に置く
 TZSH_SCRIPTS = $(wildcard $(TZSRC)/tzsh/*.sh)
 
 # ---- ディスク像(FAT16。mtools で直接書く) ----
@@ -90,10 +90,8 @@ $(DISK_IMG): $(USERBINS) $(ARCH_DIRBINS) etc/rc $(TZSH_SCRIPTS) | $(OBJ)
 	mcopy -o -i $@ etc/rc ::etc/rc
 	mmd -i $@ ::var
 	mmd -i $@ ::var/log
-	mmd -i $@ ::usr
-	mmd -i $@ ::usr/share
-	mmd -i $@ ::usr/share/tzsh
-	@for s in $(TZSH_SCRIPTS); do mcopy -o -i $@ $$s ::usr/share/tzsh/; done
+	mmd -i $@ ::root/tzsh
+	@for s in $(TZSH_SCRIPTS); do mcopy -o -i $@ $$s ::root/tzsh/; done
 	@for b in $(USERBINS); do \
 	   n=$$(basename $$b .bin); \
 	   mcopy -o -i $@ $$b ::bin/$$n.bin; done

@@ -1,4 +1,4 @@
-# tzsh の回帰用(python/test_tzsh.py が `tzsh /usr/share/tzsh/test1.sh foo` で回す)
+# tzsh の回帰用(python/test_tzsh.py が `tzsh /root/tzsh/test1.sh foo` で回す)
 i=0
 while [ $i -lt 5 ]; do
     i=$((i + 1))

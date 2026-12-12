@@ -43,7 +43,9 @@ typedef char kw_vnode_fits[(sizeof(struct vnode) * KW_VTREE_N <= KW_VTREE_SIZE) 
 
 /* 固定ノード数。idx 0..VFIXED-1 は vfs_init が焼く。VFIXED.. が動的 fd 端点。
  * 0="/" 1=/dev 2=/dev/null 3=/dev/fda 4=/dev/fdb */
-#if defined(PLAT_GPIODEV)
+#if defined(PLAT_GPIODEV) && defined(PLAT_DEVD)
+#define VFIXED  7      /* 6 = /dev/rgb (PLAT_DEVD) */
+#elif defined(PLAT_GPIODEV)
 #define VFIXED  6      /* 5 = /dev/gpio(固定、PLAT_GPIODEV のアーキ)。pico の 3,4 = fda / fdb は SD があるときだけ有効 */
 #else
 #define VFIXED  5
@@ -104,6 +106,10 @@ void vfs_init(void)
 #if defined(PLAT_GPIODEV)
     VTREE[5].type = VT_DEV_GPIO; VTREE[5].parent = DEV_IDX; vname_set(&VTREE[5], "gpio");
     VTREE[5].data = (void*)dev_lookup("gpio");
+#endif
+#if defined(PLAT_GPIODEV) && defined(PLAT_DEVD)
+    VTREE[6].type = VT_DEV_RGB; VTREE[6].parent = DEV_IDX; vname_set(&VTREE[6], "rgb");
+    VTREE[6].data = (void*)dev_lookup("rgb");
 #endif
 
     NEXTFD = 0;

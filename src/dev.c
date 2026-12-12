@@ -95,6 +95,82 @@ static const struct dev_ops gpio_ops = {
 };
 #endif
 
+#if defined(PLAT_DEVD)
+/* /dev/rgb (#419).  The kernel does not touch the LED: the line written is
+ * checked (3 or 4 numbers, R G B 0..255) and handed to the driver process
+ * (esp32d) by mailbox, which makes the WS2812 pulses.  The writer sleeps in
+ * mb_call until the reply, so the request and reply buffers stay on its stack. */
+#include "mbox.h"
+#include "io.h"
+static void rgb_msg(char *out, unsigned max, const char *s)
+{
+    unsigned i = 0;
+    while (s[i] && i + 1 < max) { out[i] = s[i]; i++; }
+    out[i] = 0;
+}
+int rgb_exec(const char *line, char *out, unsigned max)
+{
+    char req[40], rep[80];
+    struct mbcall m;
+    unsigned n = 0, w = 0, i, v;
+    const char *s = line;
+    long r;
+
+    for (i = 0; i < 4; i++) req[n++] = "rgb"[i];        /* "rgb\0" */
+    for (;;) {
+        while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') s++;
+        if (!*s) break;
+        if (++w > 4) break;
+        v = 0;
+        i = 0;
+        while (*s >= '0' && *s <= '9' && n < sizeof req - 1) {
+            v = v * 10 + (unsigned)(*s - '0');
+            if (v > 999) v = 999;
+            req[n++] = *s++;
+            i++;
+        }
+        if (!i || (*s && *s != ' ' && *s != '\t' && *s != '\r' && *s != '\n')) { w = 9; break; }
+        if (w <= 3 && v > 255) {
+            rgb_msg(out, max, "rgb: R G B must be 0..255");
+            return 1;
+        }
+        req[n++] = 0;
+    }
+    if (w < 3 || w > 4) {
+        rgb_msg(out, max, "usage: echo R G B [PIN] > /dev/rgb (0..255)");
+        return 1;
+    }
+    m.name = PLAT_DEVD; m.req = req; m.reqlen = n; m.rep = rep; m.repmax = sizeof rep;
+    r = mb_call(&m);
+    if (r < 1) {
+        rgb_msg(out, max, "rgb: " PLAT_DEVD " is not running (/etc/rc, or " PLAT_DEVD " &)");
+        return 1;
+    }
+    for (i = 1; i < (unsigned)r && i < max; i++)
+        out[i - 1] = (rep[i] == '\n' && i + 1 == (unsigned)r) ? 0 : rep[i];
+    out[i - 1] = 0;
+    return rep[0];
+}
+static int rgb_open(const char *path, int flags) { (void)path; (void)flags; return 0; }
+static int rgb_wr(int fd, const void *buf, unsigned n)
+{
+    char line[40], out[80];
+    unsigned i;
+    (void)fd;
+    if (n >= sizeof line) return -1;
+    for (i = 0; i < n; i++) line[i] = ((const char *)buf)[i];
+    line[n] = 0;
+    if (rgb_exec(line, out, sizeof out)) {
+        kprintf("%s\n", out);
+        return -1;
+    }
+    return (int)n;
+}
+static const struct dev_ops rgb_ops = {
+    rgb_open, null_read, rgb_wr, null_close, null_ioctl
+};
+#endif
+
 #if !defined(ARCH_X86_IA16)
 /* x86-ia16 以外は (B) を使う。dev_ops 版の fda は持たず、(A) の表は null だけ
  * (#32 で z80pack / z80board が (B) へ移行。m68k-mega 以降のポートも同じ)。 */
@@ -102,6 +178,9 @@ static const struct dev dev_tbl[] = {
     { "null", &null_ops },
 #if defined(PLAT_GPIODEV)
     { "gpio", &gpio_ops },
+#endif
+#if defined(PLAT_DEVD)
+    { "rgb", &rgb_ops },
 #endif
     { 0, 0 }
 };

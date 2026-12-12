@@ -64,15 +64,15 @@ def main():
         "-C", dst, str(TOTAL))
 
     # populate with mtools while the x86-style jump is still valid
-    for d in ["::root", "::bin", "::etc", "::var", "::var/log", "::usr",
-              "::usr/share", "::usr/share/tzsh"]:
+    for d in ["::root", "::bin", "::etc", "::var", "::var/log",
+              "::root/tzsh"]:
         run("mmd", "-i", dst, d, capture_output=True)
     if os.path.exists("etc/rc"):
         run("mcopy", "-o", "-i", dst, "etc/rc", "::etc/rc")
     run("mcopy", "-o", "-i", dst, kernel_path, "::TIZIX.SYS")
     import glob
     for sh in sorted(glob.glob("../../user/tzsh/*.sh")):
-        run("mcopy", "-o", "-i", dst, sh, "::usr/share/tzsh/")
+        run("mcopy", "-o", "-i", dst, sh, "::root/tzsh/")
     for p in user_bins:
         if os.path.exists(p):
             run("mcopy", "-o", "-i", dst, p, "::bin/" + os.path.basename(p))
