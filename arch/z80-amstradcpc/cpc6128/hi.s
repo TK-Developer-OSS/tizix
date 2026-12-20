@@ -13,6 +13,7 @@
 ;   F00F disk     read / write one 512B sector with the uPD765 (D_TRK, D_ID, D_OP, D_BUF -> D_RES); the kernel's C code is
 ;                 too big for the 0x8000 limit with this in it, and nothing here needs the screen configuration
 ; The text shadow (80 x 25 characters at 0xF400) is kept so that tests can read the screen as text.
+;   F290-F30F the console's key queue (console.c, 128 bytes): hi.s's code must end below 0xF290
 ;   F3F0 HI_C, F3F1 HI_ROW, F3F2 HI_COL, F3F4 saved SP; F3E0-F3E7 the disk variables
 ;   FC00 font (96 x 8 bytes), FF00 keyboard tables (console.c reads them)
 ;===================================================================

@@ -120,7 +120,8 @@ static const char ks[41] =
 
 static volatile unsigned char kbsel, kbval;
 static unsigned char kprev[8];
-static unsigned char kq[32];
+#define KQ      ((volatile unsigned char *)0xF290)   /* the key queue, 128 bytes above hi.s's code (hi.s keeps it free) */
+#define KQMASK  127
 static volatile unsigned char kqh, kqt;
 
 static void kb_read(void) __naked
@@ -137,7 +138,7 @@ static void kb_read(void) __naked
 
 static void kput(unsigned char k)
 {
-    if (k && ((kqh + 1) & 31) != kqt) { kq[kqh] = k; kqh = (kqh + 1) & 31; }
+    if (k && ((kqh + 1) & KQMASK) != kqt) { KQ[kqh] = k; kqh = (kqh + 1) & KQMASK; }
 }
 
 static unsigned char kball;
@@ -264,7 +265,7 @@ unsigned char con_getc(void)
         show_cursor();
         kb_poll();
     }
-    c = kq[kqt];
-    kqt = (kqt + 1) & 31;
+    c = KQ[kqt];
+    kqt = (kqt + 1) & KQMASK;
     return c;
 }

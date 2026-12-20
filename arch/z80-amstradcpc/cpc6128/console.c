@@ -6,7 +6,7 @@
  *     CPU only sees in configuration 3, so the drawing is done by hi.s (in bank 7 at 0xF000, interrupts off, private
  *     stack); this file only keeps the cursor and the ESC [ H / J / K, CR, LF, BS parsing and calls into hi.s.
  *     hi.s also keeps a text copy of the screen (the shadow, 80x25 bytes at 0xF400) which the test reads.
- *   Keyboard: the 10 lines of the matrix (through the PPI and the sound chip's port A), scanned at 50Hz from the ISR
+ *   Keyboard: the 10 lines of the matrix (through the PPI and the sound chip's port A), scanned at 150Hz from the ISR
  *     (kb_isr), edge detected, no key repeat.  Shift gives the symbols printed on the keys, Control + a letter is a
  *     control character (Control + C = Break), Caps Lock toggles capitals, the cursor keys send ESC [ A-D, DEL = backspace.
  *     The tables are in hi.s at 0xFF00 (keys.inc).
@@ -102,9 +102,11 @@ void con_putc(char c)
 }
 
 /* ------------------------------------------------------------------ keyboard */
-unsigned char isrdiv;                        /* crt0.s: counts the 300Hz interrupts down to the 50Hz ones */
+unsigned char isrdiv;                        /* crt0.s: counts the 300Hz interrupts down to the 50Hz ticks */
+unsigned char kbdiv;                         /* crt0.s: the same, down to the 150Hz key scans */
 static unsigned char kbnow[10], kprev[10], caps;
-static unsigned char kq[32];
+#define KQ      ((volatile unsigned char *)0xF290)   /* the key queue, 128 bytes above hi.s's code (hi.s keeps it free) */
+#define KQMASK  127
 static volatile unsigned char kqh, kqt;
 
 /* the 10 matrix lines into kbnow[] (1 = pressed): PSG register 14 is the keyboard, PPI port C picks the line */
@@ -142,7 +144,7 @@ static void kb_read(void) __naked
 
 static void kput(unsigned char k)
 {
-    if (((kqh + 1) & 31) != kqt) { kq[kqh] = k; kqh = (kqh + 1) & 31; }
+    if (((kqh + 1) & KQMASK) != kqt) { KQ[kqh] = k; kqh = (kqh + 1) & KQMASK; }
 }
 
 void kb_isr(void)
@@ -194,7 +196,7 @@ unsigned char con_getc(void)
     unsigned char c;
 
     while (kqh == kqt) show_cursor();
-    c = kq[kqt];
-    kqt = (kqt + 1) & 31;
+    c = KQ[kqt];
+    kqt = (kqt + 1) & KQMASK;
     return c;
 }

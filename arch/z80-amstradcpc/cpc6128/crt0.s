@@ -69,11 +69,24 @@ vec_table:
         jp      _memcmp
         jp      _strcmp
 
-; ---- 0x0038 ISR (300Hz): every sixth one ticks, scans the keys and reschedules ----
+; ---- 0x0038 ISR (300Hz): every second one scans the keys (150Hz), every sixth one ticks and reschedules ----
         .globl  _kb_isr
         .globl  _isrdiv               ; console.c (starts at 0: the first tick comes after 256 interrupts)
+        .globl  _kbdiv                ; console.c (the same, for the key scan)
 isr:
         push    af
+        ld      a, (_kbdiv)
+        dec     a
+        jr      nz, 2$
+        push    bc
+        push    de
+        push    hl
+        call    _kb_isr               ; keyboard scan (C; IX is kept by the callee, IY is reserved)
+        pop     hl
+        pop     de
+        pop     bc
+        ld      a, #2
+2$:     ld      (_kbdiv), a
         ld      a, (_isrdiv)
         dec     a
         jr      z, 1$
@@ -83,13 +96,6 @@ isr:
         reti
 1$:     ld      a, #6
         ld      (_isrdiv), a
-        push    bc
-        push    de
-        push    hl
-        call    _kb_isr               ; keyboard scan (C; IX is kept by the callee, IY is reserved)
-        pop     hl
-        pop     de
-        pop     bc
         .include "../../common-z80/crt0-sched.inc"
 
         .include "../../common-z80/crt0-areas.inc"

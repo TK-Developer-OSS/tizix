@@ -69,6 +69,11 @@ void kernel_init(void)
     /* Game Boy: the timer and the interrupt enable bits are set up by the arch's crt0.s.
      * NES: the tick is the NMI, enabled by the arch's crt0.s. */
     IRQ_ON();
+#elif defined(ARCH_Z80_PC6001)
+    /* PC-6001: IM 2 (the sub CPU, the timer and the tape give vectors), set up by the arch's crt0.s */
+    __asm
+        ei
+    __endasm;
 #else
     __asm
         im 1
