@@ -81,7 +81,7 @@ Memory map:
 ## Open issues
 
 Provisional (check on a real machine):
-- The keys, in particular the Extra + key symbols and the cursor key codes (not checked yet, task #459).
+- The Extra + key symbols stand in for the missing keys (`|` `\` `^` `~` `` ` ``): kept as they are for now, since vi does not need them (task #459).  The cursor keys were checked on MAME (2026-12-22).
 - Whether Amstrad's boot ROM starts the disk; on MAME our stand-in ROM copies the boot program instead.
 - The uPD765 timing on a real drive, and whether it is fast enough to use.
 

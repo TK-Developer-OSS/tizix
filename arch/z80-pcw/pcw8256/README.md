@@ -25,9 +25,9 @@ real machine.  Whether it is fast enough for real use is not known: the batch te
   banks 4 and 5 (mapped at 0x4000-0xBFFF only inside hi.s), the roller RAM (line address table) is bank 6.  Scrolling
   moves the roller RAM start (port F6).  Banks 8-15 are not used yet.
 - Keys: Shift, Alt (as Control; Alt + C = Break), Caps Lock, DEL< = backspace.  The PCW has no `|` `\` `^` `~` `` ` ``
-  keys: Extra + `/` `#` `6` `-` `[` give them (our choice, provisional).  The cursor key codes are provisional.
+  keys: Extra + `/` `#` `6` `-` `[` give them (our choice, provisional).  The cursor keys send ESC [ A-D (checked on MAME).
 - `make ARCH=z80-pcw run` opens MAME in a window at the lowest priority (`tools/run.sh`). `tools/run.sh` starts MAME with `-natural` (each host key arrives as its character, so a press shorter than a frame, as through VNC, is not lost) and `-sound none -video soft`; `MAME_OPTS=""` gives MAME's defaults.
-- Typing: the keys are read at 150Hz, edge detected, into a 128-character key queue at 0xF290 (hi.s's code ends below it). Checked by hand on MAME (TK, 2026-12-20: the shell and vi without lost keys). Extra + symbol keys and the cursor keys are not checked yet (task #459).
+- Typing: the keys are read at 150Hz, edge detected, into a 128-character key queue at 0xF290 (hi.s's code ends below it). Checked by hand on MAME (TK, 2026-12-20: the shell and vi without lost keys). The cursor keys were checked on MAME (2026-12-22: up, down, left and right in vi).  The missing symbol keys stay an open issue, not handled for now (vi does not need them; task #459).
 - 90 x 32 text, no key repeat, no real-hardware test.
 
 Checked on MAME 0.264 (its pcw.cpp source): the bank ports F0-F3, the roller RAM coding (F5, F6), video on (F7), system
