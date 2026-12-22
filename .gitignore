@@ -12,7 +12,6 @@ test_rx_result.*
 .settings/
 bk/
 disks/
-docs/
 test/
 arch/m68k-mega/rocket68/
 arch/m68k-mega/m68ksim
