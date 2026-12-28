@@ -1,5 +1,7 @@
 # Command packages
 
+What each command does is in [Commands](commands.md).
+
 The commands on the disk of a machine come in three packages.  The lists are in `arch/packages.mk`; the Makefile of each
 ARCH says which packages it takes.
 

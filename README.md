@@ -43,8 +43,8 @@ That board is `z80-tkboard` in the table below, and it is still on my desk. The 
 - **Real multitasking.** A timer interrupt switches between processes. Run things in the background with `cmd &`, check them with `ps`, stop them with `kill`, and hit Ctrl+C to stop whatever's in the foreground.
 - **A proper shell.** `/bin/sh` is just a normal process that init starts. You get pipes (`A | B`, backed by a 4KB buffer in the kernel), `>` / `<` redirection, quoting, history with the arrow keys (saved in `/root/history`), and `cd` / `pwd`. It runs `/etc/rc` when it starts.
 - **Files.** FAT (via FatFs) with a small VFS on top, plus a `/dev` with `null`, `fda` and `fdb`. You can read and write the raw disks with `dd`.
-- **Commands.** Everything lives in `/bin`: `ls cat cp mv rm mkdir rmdir touch echo head tail wc grep sed uniq tee du dd date sleep vi rx telnet tzftp ntpdate rsyslog` and more. `vi` squeezes into three 4KB blocks thanks to overlays. `rx` pulls files in over XMODEM — handy for updating a board's SD card without pulling it out.
-- **Networking** (z80pack). Start the `net &` daemon and `telnet` / `tzftp` can talk to TCP hosts through the simulator's socket extension.
+- **Commands.** About a hundred of them in `/bin`: a good part of GNU coreutils (`ls cp sort cut tr od md5sum expr` ...), `grep`, `sed`, `vi`, and network tools (`dig host ifconfig netstat telnet`). [docs/commands.md](docs/commands.md) says what each one does. `vi` squeezes into three 4KB blocks thanks to overlays. `rx` pulls files in over XMODEM — handy for updating a board's SD card without pulling it out.
+- **Networking** (`z80-z80pack`, `z80-tkboard`). Start the `net &` daemon and `telnet`, `tzftp`, `dig` and `host` can talk to TCP hosts: through the simulator's socket extension, or through an ESP-WROOM-02 on the board.
 - **Command packages.** `arch/packages.mk` sorts the commands into `MINIMAL`, `CORE` (what GNU coreutils has) and `NET` (net-tools, bind-utils and the network clients), and each machine's Makefile picks what fits on its disk. See [docs/packages.md](docs/packages.md).
 - **ESP32** (`esp32-wroom-32e`, `esp32-s3`). A single ESP32 runs the same kernel and commands off its own flash: built-in WiFi (DHCP, TCP, TLS, NTP), an MCP server (`mcpd`, so an AI client such as Claude Code can drive the board; see [docs/esp32-wroom-32e/mcp.md](docs/esp32-wroom-32e/mcp.md)), pins under `/dev/gpio/N` as on the Pico and the mcu/ ports (`echo 1 > /dev/gpio/4`, `ls /dev/gpio`), the board's RGB LED as `/dev/rgb` (`echo 0 255 0 > /dev/rgb`; a WS2812 needs sub-microsecond pulses, so the `esp32d` helper daemon makes them behind the node; see [docs/esp32-wroom-32e/dev-rgb.md](docs/esp32-wroom-32e/dev-rgb.md)), and, for now, commands for the other peripherals (I2C, SPI, ADC, PWM) through `esp32d`. Both chips have two cores: `tzsh -b FILE` keeps a shell script running on the second core, apart from the shell's own `&` jobs. The example scripts are in `/root/tzsh`; `tzsh /root/tzsh/rgb.sh cyan` drives `/dev/rgb` from a script.
 
@@ -415,14 +415,15 @@ Each prints `ok` / `FAIL` lines and `0 failure(s)` at the end. A new bytecode in
 | `user/` | Source for the commands, `sh` included |
 | `tzcc/` | tzcc, our C compiler for the Z80 (it also has an x86-64 backend, used only to test itself with `make x86test`) |
 | `python/` | Tests and debugging tools (`tz80.py` is a single-step Z80 debugger: [docs/z80-z80pack/tz80.md](docs/z80-z80pack/tz80.md)) |
-| `docs/` | One page per ARCH: structure, implementation notes, how to run it, open issues ([index](docs/README.md)) |
+| `docs/` | One page per ARCH: structure, implementation notes, how to run it, open issues ([index](docs/README.md)); also [what each command does](docs/commands.md) and [the packages](docs/packages.md) |
+| `release/` | The script that copies the release ports to the branch `main` |
 | `docker/` | The Dockerfile and helper scripts |
 
 ## Things to watch out for
 
 - File names play by FAT rules: **case doesn't matter**, and it's **8.3 names only** (long file names are turned off, `FF_USE_LFN 0`). `README.TXT` and `readme.txt` are the same file, and files you create on tizix end up in upper case (for example, `ls /root` shows `HISTORY`).
-- A command line can be 48 characters at most.
-- Only one pipe at a time, and at most 4KB goes through it (anything past that gets cut off).
+- A command line can be 47 characters at most.
+- Two commands joined by a pipe can pass at most 4KB (the shell says so when it cuts the output off). Three or more run one after the other through a temporary file, without that limit. A pipe and `>` don't go on the same line.
 - m68k-x68000: it needs a 1MB X68000 at least, and it relies on the ROM's IOCS (console, floppy, and the 100Hz Timer-C tick), so it only boots from FDD0 with the IPL-ROM present. Details, the boot sequence and the IOCS facts we verified are in `arch/m68k-x68000/XM6.md`. Only FDD0 is a FAT volume: no hard disk, no RTC (the clock starts at 1970-01-01), RAM above 1MB is unused. It has only been run on XM6G, never on a real X68000. Other emulators (XEiJ, MAME, the MiSTer core) haven't been tried; reports are welcome. tizix doesn't use Human68k at all: it boots straight from the floppy's boot sector and talks to the ROM's IOCS, so Human68k programs won't run on it and it isn't a Human68k replacement.
 - m68k-mega: the Mega firmware's timer (Timer5) has to tick at the same rate as the kernel's `TICK_HZ` (25 by default).
 

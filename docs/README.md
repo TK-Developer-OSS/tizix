@@ -3,7 +3,8 @@
 One page per ARCH.  Each page has the same four parts: **Structure** (the parts and the memory map),
 **Implementation notes** (the techniques that are not obvious, and why), **Running it** (build, run, test, cautions)
 and **Open issues** (provisional points, known problems, what is not done).  The top [README](../README.md) has the
-overview and the list of targets.  [Command packages](packages.md) says which commands go on which disk.
+overview and the list of targets.  [Commands](commands.md) says what each command does, and
+[Command packages](packages.md) which of them go on which disk.
 
 ## Z80 and SM83
 

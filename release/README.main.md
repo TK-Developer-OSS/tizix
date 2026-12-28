@@ -20,7 +20,7 @@ The commands come in three packages, `MINIMAL`, `CORE` (what GNU coreutils has) 
 make ARCH=z80-tkboard PACKAGES="MINIMAL CORE"
 ```
 
-All three machines have all of them. The lists are in [docs/packages.md](docs/packages.md).
+All three machines have all of them, except those that need hardware or a network stack the machine lacks. [docs/commands.md](docs/commands.md) says what each command does, and [docs/packages.md](docs/packages.md) lists the packages.
 
 ## Building
 
@@ -70,11 +70,12 @@ TIZIX_ARCH=z80-tkboard python3 python/test_core.py    # one test on one machine
 
 - File names are FAT 8.3 names, and case does not matter.
 - There is no memory protection.
-- A command line can be 48 characters at most.
+- A command line can be 47 characters at most.
+- Two commands joined by a pipe can pass at most 4KB. Three or more have no such limit.
 
 ## What's where
 
-`src/` is the kernel all machines share, `arch/<ARCH>/` the code for one machine, `user/` the commands, `tzcc/` our own C compiler for the Z80, `python/` the tests, and `docs/` one page per machine.
+`src/` is the kernel all machines share, `arch/<ARCH>/` the code for one machine, `user/` the commands, `tzcc/` our own C compiler for the Z80, `python/` the tests, and `docs/` one page per machine and [the commands](docs/commands.md).
 
 ## Credits and license
 

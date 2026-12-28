@@ -18,7 +18,7 @@ cd "$TOP"
 A=$(echo $ARCHS | tr ' ' '|')
 {
     git ls-files -co --exclude-standard | while read -r f; do [ -f "$f" ] && echo "$f"; done |
-    grep -E "^(\.gitignore|LICENSE|Makefile|config\.mk\.in|configure\.ac|src/|user/|tzcc/|python/[^/]*$|docs/packages\.md$|(arch|docs)/($A)/|arch/common-z80/|arch/[^/]*\.mk$)" |
+    grep -E "^(\.gitignore|LICENSE|Makefile|config\.mk\.in|configure\.ac|src/|user/|tzcc/|python/[^/]*$|docs/(packages|commands)\.md$|(arch|docs)/($A)/|arch/common-z80/|arch/[^/]*\.mk$)" |
     grep -vE '^python/(test_z80_|test_rv32_|_esp_)'
     echo arch/esp32-s3/cmd/esp32io.h         # arch/esp32-wroom-32e/cmd/esp32io.h includes it for the S3 build
 } | sort -u > "$LIST"
