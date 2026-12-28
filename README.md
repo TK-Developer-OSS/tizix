@@ -50,10 +50,22 @@ That board is `z80-tkboard` in the table below, and it is still on my desk. The 
 
 ## Where it runs
 
+### Released
+
+These three are the official release. They are also in the branch [`main`](https://github.com/TK-Developer-OSS/tizix/tree/main), which holds nothing else.
+
 | ARCH | Target | Status |
 |---|---|---|
 | [`z80-z80pack`](docs/z80-z80pack/README.md) | z80pack's cpmsim (Z80, 64KB, a 4MB disk image) | The default. The regression suite runs here |
 | [`z80-tkboard`](docs/z80-tkboard/README.md) | A homebrew Z80 board (32KB ROM + SD card, FT245 USB serial) | Works on the real board. The regression suite also runs on the z80boardsim simulator |
+| [`esp32-wroom-32e`](docs/esp32-wroom-32e/README.md) | A single ESP32 (ESP32-WROOM-32E, Xtensa LX6, 4MB flash with a FAT16 disk in it) | Boots on the real board: shell, FAT, WiFi, MCP server, GPIO and friends. The regression suite runs on Espressif's QEMU (WiFi is real-hardware only) |
+
+### Still in development
+
+These are only in this branch, `dev`. They work as far as the status says, and may change.
+
+| ARCH | Target | Status |
+|---|---|---|
 | [`z80-pc8801`](docs/z80-pc8801/README.md) | NEC PC-8801 (Z80, 5.25" floppy, text VRAM console) on the M88 emulator | Boots to the shell with the FAT disk, `vi` and the usual commands. Pipes are stubbed out for now (the kernel code area is tight). Not tried on real hardware. The regression suite (23 tests) runs on M88 under Wine |
 | [`m68k-mega`](docs/m68k-mega/README.md) | A bare MC68000 with an Arduino Mega2560 driving its bus (1MB SRAM, SD card) | Works on the real board (shell, pipes, background jobs, XMODEM). Simulator: m68ksim |
 | [`m68k-x68000`](docs/m68k-x68000/README.md) | Sharp X68000 (MC68000, 1MB RAM minimum, 2HD floppy) on XM6G with a real IPL-ROM | Boots from a 2HD floppy image to the shell: FAT12 read/write, `vi`, pipes, background jobs and `kill`. Console and disk go through the ROM's IOCS, so no X68000 hardware is programmed directly. Not tried on real hardware yet. The regression suite (27 tests) runs on XM6G under Wine and reads the console from the emulator's memory |
@@ -70,7 +82,6 @@ That board is `z80-tkboard` in the table below, and it is still on my desk. The 
 | [`z80-pc6001`](docs/z80-pc6001/README.md) | NEC PC-6001mkII (Z80 4MHz, 64KB RAM, cassette tape, 32x16 text) on MAME | Boots from tape to the shell on the emulator: a read-only FAT volume on the tape, pipes. The regression test (`python/test_z80_pc6001.py`) passes 8/8. There is no loader for a real machine yet. Uses our own stand-in ROMs (no manufacturer code). Not tried on real hardware; whether it is fast enough for real use is not known |
 | [`z80-gb`](docs/z80-gb/README.md) | Nintendo Game Boy (Sharp SM83 4.19MHz, 8KB work RAM, no keyboard) with an MBC3 cartridge: 2MB flash, 32KB battery-backed SRAM, a real-time clock (the MouseBiteLabs MBC3 Type A board) on MAME | Boots to the shell on the emulator: a 20x18 text screen and a soft keyboard on the pad, FAT12 read/write on the cartridge flash itself, pipes, background jobs, `vi` (it saves), `hwclock` / `date` from the MBC3 clock. The commands run straight from ROM banks; four processes, one 8KB SRAM bank each. The regression test (`python/test_z80_gb.py`) presses the pad from a Lua script and reads what the console was given. Not tried on real hardware yet |
 | [`m6502`](docs/m6502/README.md) | Nintendo NES / Famicom (Ricoh 2A03, a 6502 at 1.79MHz, 2KB RAM, no keyboard) with a cartridge of our own design: 32KB PRG ROM, 32KB CHR ROM, 32KB SRAM in 8KB banks, an SD card; on MAME | Boots to the shell on the emulator: 30x28 text and the Game Boy port's soft keyboard on the pad, FAT read/write on the SD card, pipes (through a file), `vi` (it saves) and 32 commands. FatFs runs from the CHR ROM as overlays (see [the section below](#about-the-m6502-port-nes--famicom)). `make ARCH=m6502 selftest` and `tools/run.py --headless` test it on MAME. Not tried on real hardware: the cartridge has not been built yet |
-| [`esp32-wroom-32e`](docs/esp32-wroom-32e/README.md) | A single ESP32 (ESP32-WROOM-32E, Xtensa LX6, 4MB flash with a FAT16 disk in it) | Boots on the real board: shell, FAT, WiFi, MCP server, GPIO and friends. The regression suite runs on Espressif's QEMU (WiFi is real-hardware only) |
 | [`esp32-s3`](docs/esp32-s3/README.md) | ESP32-S3 (dual Xtensa LX7, 512KB SRAM, 8MB flash) | Boots on the real board with the same kernel and commands as `esp32-wroom-32e`: shell, FAT, WiFi, MCP server, `/dev/gpio/N`, `/dev/rgb` and the `esp32d` peripherals. The second core runs scripts started with `tzsh -b FILE`, while the first keeps the kernel, the shell and WiFi. The regression suite runs on Espressif's QEMU (no second core and no WiFi there) |
 | [`rpi-pico`](docs/rpi-pico/README.md) | Raspberry Pi Pico W (RP2040, dual Cortex-M0+, 264KB SRAM) with an optional SD card on SPI0 | Works on the real board: boots to the shell over the USB serial console. The root is the FAT SD card if one is present, otherwise a 1MB writable FAT in the Pico's own flash, so no SD card is required; `/dev/gpio/N` drives the pins (`echo 1 > /dev/gpio/5`, `cat /dev/gpio/5`, `ls /dev/gpio`), the same form as the mcu/ ports. Core 0 handles the hardware and the Wi-Fi chip, core 1 runs tizix. Only the original Pico W (RP2040) has been tried so far; more boards in the Pico family are planned. No simulator, no regression suite yet |
 | [`x86-ia16`](docs/x86-ia16/README.md) | 16-bit real-mode x86 (8088 or later; PC BIOS), QEMU and real hardware (CGA/VGA text screen + PC/XT or PS/2 keyboard; COM1 too if the machine has one) | Boots from a floppy, a hard disk or an SD card (BIOS INT 13h). The shell, `vi`, pipes and background jobs work. Process slots and 4KB memory blocks are sized from the memory found at boot. Tried on a ThinkPad R40 (USB floppy), and on an IBM PC 5150 (8088, 256KB, CGA, 360KB floppy) emulated by PCjs in the browser. The regression suite runs on QEMU (floppy and IDE-disk boot) |

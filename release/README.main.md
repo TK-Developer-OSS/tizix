@@ -2,7 +2,9 @@
 
 A small preemptive multitasking OS, written from scratch, for machines without an MMU. It is UNIX-like: a shell with pipes and background jobs, a FAT file system, `/dev`, and a real `vi`. On the Z80 it runs in 32KB of RAM. Inspired by [FUZIX](https://github.com/EtchedPixels/FUZIX), coded by AI.
 
-This is the **release** tree. It holds the three machines below. The many other ports (68000, 6502, x86, RISC-V, Game Boy and more) are in the development tree, the branch `dev`.
+This is the branch `main`, the official release. It holds three machines. 27 more are [still in development](#still-in-development), in the branch `dev`.
+
+## Released
 
 | ARCH | Machine | How it is checked |
 |---|---|---|
@@ -11,6 +13,40 @@ This is the **release** tree. It holds the three machines below. The many other 
 | [`esp32-wroom-32e`](docs/esp32-wroom-32e/README.md) | The first ESP32: 4MB flash with a FAT16 disk in it, WiFi | Works on the real board; the suite runs on Espressif's QEMU (no WiFi there) |
 
 <img src="arch/z80-tkboard/board.jpg" width="800" height="388" alt="The homebrew Z80 board, wire-wrapped, with the SD card board beside it">
+
+## Still in development
+
+The machines below are **still in development**. Their code is not in this tree but in the branch [`dev`](https://github.com/TK-Developer-OSS/tizix/tree/dev), and the links go there. Where only an emulator is named, nobody has tried the real machine yet; reports are welcome.
+
+| ARCH | Machine | State |
+|---|---|---|
+| [`z80-pc8801`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-pc8801/README.md) | NEC PC-8801 (Z80, floppy) | Boots to the shell on the M88 emulator, without pipes |
+| [`msx`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/msx/README.md) | MSX2 (Z80, 64KB, floppy) | Boots to the shell on openMSX |
+| [`z80-trs80`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-trs80/README.md) | TRS-80 Model 4P (Z80, 64KB, floppy) | Boots to the shell on xtrs |
+| [`z80-zxspectrum`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-zxspectrum/README.md) | ZX Spectrum +3 (Z80, 128KB, floppy) | Boots to the shell on MAME |
+| [`z80-amstradcpc`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-amstradcpc/README.md) | Amstrad CPC 6128 (Z80, 128KB, floppy) | Boots to the shell on MAME |
+| [`z80-rc2014`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-rc2014/README.md) | RC2014 Zed Pro with RomWBW (Z80, Compact Flash) | Boots to the shell on MAME |
+| [`z80-x1`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-x1/README.md) | Sharp X1turbo (Z80, 64KB, floppy) | Boots to the shell on MAME |
+| [`z80-pcw`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-pcw/README.md) | Amstrad PCW8256 (Z80, 256KB, floppy) | Boots to the shell on MAME |
+| [`z80-enterprise`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-enterprise/README.md) | Enterprise 128 (Z80, 128KB, floppy) | Boots to the shell on MAME |
+| [`z80-samcoupe`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-samcoupe/README.md) | SAM Coupé (Z80, 512KB, floppy) | Boots to the shell on MAME |
+| [`z80-sharpmz`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-sharpmz/README.md) | Sharp MZ-700 (Z80, 64KB, cassette tape) | Boots to the shell on MAME; the disk on the tape is read-only |
+| [`z80-pc6001`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-pc6001/README.md) | NEC PC-6001mkII (Z80, 64KB, cassette tape) | Boots to the shell on MAME; the disk on the tape is read-only |
+| [`z80-ti84plus`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-ti84plus/README.md) | TI-84 Plus calculator (Z80, 96x64 LCD) | Boots to the shell on the z80e emulator |
+| [`z80-gb`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/z80-gb/README.md) | Game Boy (SM83) with an MBC3 flash cartridge | Boots to the shell on MAME |
+| [`m6502`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/m6502/README.md) | NES / Famicom (6502) with a cartridge of our own design | Boots to the shell on MAME; the cartridge has not been built |
+| [`m68k-mega`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/m68k-mega/README.md) | A bare MC68000 with an Arduino Mega2560 on its bus | Works on the real board |
+| [`m68k-x68000`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/m68k-x68000/README.md) | Sharp X68000 (MC68000, 1MB, floppy) | Boots to the shell on XM6G |
+| [`x86-ia16`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/x86-ia16/README.md) | PC with an 8088 or later, 16-bit real mode | Works on QEMU and on a ThinkPad R40 |
+| [`x86-ia16tiny`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/x86-ia16tiny/README.md) | The same in 64KB of RAM | Not checked since it was split off from `x86-ia16` |
+| [`x86-ia16board`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/x86-ia16board/README.md) | A homebrew 8088 board | A BIOS only; not yet run on the board |
+| [`x86-i386-unreal`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/x86-i386-unreal/README.md) | PC with a 386 or later and 4MB, in unreal mode | Works on QEMU and on a Dell PowerEdge T105 |
+| [`esp32-s3`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/esp32-s3/README.md) | ESP32-S3 (two cores, 8MB flash, WiFi) | Works on the real board |
+| [`rpi-pico`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/rpi-pico/README.md) | Raspberry Pi Pico W (RP2040) | Works on the real board |
+| [`rv32-qemu`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/rv32-qemu/README.md) | RISC-V RV32IM | Boots to the shell on QEMU |
+| [`rv32-fpga-papiliolx6`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/rv32-fpga-papiliolx6/README.md) | NEORV32 RISC-V on the Papilio Pro FPGA | Boots on the real board |
+| [`avr-uno`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/avr-uno/README.md) | Arduino Uno / Nano (tizix-mcu, a separate tiny line without the kernel) | Runs on the Uno |
+| [`mcu-low`](https://github.com/TK-Developer-OSS/tizix/blob/dev/docs/mcu-low/README.md) | PIC12F683 class (tizix-mcu-low, smaller still) | Link test only; never run on a chip |
 
 ## Commands
 
