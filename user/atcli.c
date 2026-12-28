@@ -14,7 +14,7 @@
  *   nettest.c との違い: nettest は net.c/netcli.c 自体の配線検証用の
  *   固定テキスト("hello from tizix\n")を送るだけで AT コマンドは一切
  *   話さない。at_modem.py へ ATD で直結した後の生ストリームへ何を
- *   流すかは呼び出し側の自由であり、将来 z80board で ESP-AT ドライバに
+ *   流すかは呼び出し側の自由であり、将来 z80-tkboard で ESP-AT ドライバに
  *   なる部分のプロトタイプがこの atcli.c にあたる。 */
 #include "stdio.h"
 #include "string.h"

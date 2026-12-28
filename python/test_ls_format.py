@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # test_ls_format.py - ls の表示形式がアーキ間で揃っているか(#76)
 #
-#   使い方: python3 python/test_ls_format.py [z80pack|z80board|m68k-mega|esp32-wroom-32e]
-#           (省略時は TIZIX_ARCH、既定 z80pack。起動コマンドは tzpaths.py が持つ)
+#   使い方: python3 python/test_ls_format.py [z80-z80pack|z80-tkboard|m68k-mega|esp32-wroom-32e]
+#           (省略時は TIZIX_ARCH、既定 z80-z80pack。起動コマンドは tzpaths.py が持つ)
 #   検査:
 #     ・ディレクトリは末尾 /、-l では " <DIR>  " 欄
 #     ・ルートの列挙に dev/ が出る ── "/"・".."・cwd=/ の無引数、どの表記でも
@@ -14,7 +14,7 @@ import time
 import select
 import subprocess
 
-ARCH = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("TIZIX_ARCH", "z80pack")
+ARCH = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("TIZIX_ARCH", "z80-z80pack")
 os.environ["TIZIX_ARCH"] = ARCH           # tzpaths は import 時にこれを読む
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tzpaths

@@ -1,6 +1,6 @@
 /* user/espat.h - ESP-WROOM-02(WiFi)を bit-bang SPI で叩くときの取り決め。
  *
- *   z80board(実機 Z80 ボード)専用。SD カードの次の I/O ポート(hw.h の
+ *   z80-tkboard(実機 Z80 ボード)専用。SD カードの次の I/O ポート(hw.h の
  *   ESP_PORT、暫定 0x81)に 74HC574 + 74HC541 をもう 1 組ぶら下げ、
  *   そこへ ESP-WROOM-02 を SPI スレーブとして接続する前提。
  *
@@ -8,7 +8,7 @@
  *   ESP8266(ESP-WROOM-02)の純正 ESP-AT ファームは **UART 専用** で、
  *   SPI 越しの AT インタフェースを持たない(SPI/SDIO の AT は ESP32 系のみ)。
  *   したがって ESP 側にも自前ファームを載せる必要がある。tizix では
- *   arch/z80board/esp/tzesp_at/tzesp_at.ino が
+ *   arch/z80-tkboard/esp/tzesp_at/tzesp_at.ino が
  *     「SPI スレーブ(下記フレーミング) ⇔ ESP-AT 互換のコマンド解釈 + TCP」
  *   を担当する。Z80 側が話す言葉は **本物の ESP-AT と同じ文字列** なので、
  *   python/at_modem.py(ESP-AT テストベッド)をそのまま相手にできる
@@ -57,7 +57,7 @@
 #define ESP_ST_RXRDY    0x01    /* slave → master のデータが RDBUF に有る */
 #define ESP_ST_TXRDY    0x02    /* slave が WRBUF を受け取れる */
 
-/* ---- 物理層(arch/z80board/espspi.s、手書き PIC アセンブラ)----
+/* ---- 物理層(arch/z80-tkboard/espspi.s、手書き PIC アセンブラ)----
  *   ポート出力の bit0 は ESP の ~RST(0 = リセット)に割り当ててある。
  *   ラッチの bit0-4 はもともと未使用で、SD 側(spi.s)も 1 を出しっぱなし
  *   にしていた枠。ここを使う理由は ESP8266 のブートストラップ:

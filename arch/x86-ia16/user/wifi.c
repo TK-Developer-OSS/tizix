@@ -1,4 +1,4 @@
-/* arch/x86-ia16/user/wifi.c -- ESP-AT へ AT コマンドを 1 行送って応答を表示する(z80board の wifi の ia16 版。共有 user/wifi.c は z80board のリング前提なので Makefile の明示ルールで差し替え)
+/* arch/x86-ia16/user/wifi.c -- ESP-AT へ AT コマンドを 1 行送って応答を表示する(z80-tkboard の wifi の ia16 版。共有 user/wifi.c は z80-tkboard のリング前提なので Makefile の明示ルールで差し替え)
  *   使い方:
  *     wifi                      AT+CIFSR(IP アドレスの確認)
  *     wifi join SSID PASSWORD    AT+CWMODE=1 のあと AT+CWJAP="SSID","PASSWORD"(AP へ参加。ESP-AT はフラッシュに覚える)

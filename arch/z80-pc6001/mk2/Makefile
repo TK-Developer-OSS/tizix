@@ -26,6 +26,10 @@ NSEC     = 200          # kernel image = 200 * 128B from 0x0100 (50 tape blocks)
 DISK   = disks/tizix.p6
 FATDSK = disks/fat.img
 
+# Packages on the disk (arch/packages.mk); left out: the newer CORE and NET commands
+PACKAGES    ?= MINIMAL CORE NET
+PKG_EXCLUDE ?= $(PKG_CORE_MORE) $(PKG_NET_MORE)
+
 include ../../common-sdcc.mk
 
 $(OBJDIR)/kernel.bin: $(OBJDIR)/kernel.ihx

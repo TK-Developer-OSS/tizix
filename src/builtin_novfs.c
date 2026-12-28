@@ -60,7 +60,7 @@ static const struct builtin builtins[] = {
 
 void builtin_init(void)
 {
-    fat_init();          /* mount driveb (FAT) */
+    fat_init();          /* mount drivei (FAT) */
 }
 
 int builtin_try(const char *cmd, const char *arg)

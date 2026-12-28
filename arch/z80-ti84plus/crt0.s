@@ -69,7 +69,7 @@ start:
         ld      sp, #0x9000
         ; TI-84+ memory map: 0x0000-0x3FFF = flash page 0 (fixed), 0x4000-0x7FFF = bank A (flash page 1),
         ; 0x8000-0xBFFF = bank B (RAM page 1), 0xC000-0xFFFF = RAM page 0 (port 5).
-        ; => the same 32KB ROM + 32KB RAM layout as arch/z80board.
+        ; => the same 32KB ROM + 32KB RAM layout as arch/z80-tkboard.
         xor     a
         out     (0x04), a       ; memory mode 0 + first timer speed 0 (about 512Hz)
         out     (0x05), a       ; RAM page 0 at 0xC000

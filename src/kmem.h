@@ -282,14 +282,14 @@
 #define KW_NETBUF_SIZE  128
 /* 末尾 0x8D96(exclusive)。予約枠 0x8C68-0x8DFF(408B)に収まる(余白 ~105B)。 */
 
-/* ---- z80board(実機)の中継元は ESP-WROOM-02(2026-09-21) ------------
+/* ---- z80-tkboard(実機)の中継元は ESP-WROOM-02(2026-09-21) ------------
  *   上のリング/コマンドの取り決めは arch 非依存で、net.bin が話す相手だけが
- *   違う。z80pack は cpmsim の port 50/51(ATD ダイヤル)、z80board は
+ *   違う。z80pack は cpmsim の port 50/51(ATD ダイヤル)、z80-tkboard は
  *   **SD カードの次の I/O ポート(hw.h ESP_PORT)に bit-bang SPI で繋いだ
  *   ESP-WROOM-02** で、ESP-AT コマンド(AT+CIPSTART / AT+CIPSEND / +IPD)を
  *   話す。実装は user/netesp.c(SPI フレーミングは user/espat.h)。
  *
- *   NETCMD_ATCMD は z80board 専用の拡張。**TX リングに積んだバイト列**を
+ *   NETCMD_ATCMD は z80-tkboard 専用の拡張。**TX リングに積んだバイト列**を
  *   AT コマンド 1 行として ESP へ送り、応答を RX リングへ素通しする
  *   (AP 参加 AT+CWJAP / IP 確認 AT+CIFSR 用。呼び出し側は user/wifi.c)。
  *   KW_NETHOST(40B)ではなく TX リング(127B)を使うのは、SSID +
@@ -299,13 +299,13 @@
 #define NETCMD_CONNECT  1
 #define NETCMD_CLOSE    2
 #if defined(ARCH_Z80BOARD)
-#define NETCMD_ATCMD    3               /* z80board のみ(TX リング = AT 行) */
+#define NETCMD_ATCMD    3               /* z80-tkboard のみ(TX リング = AT 行) */
 #endif
 #define NETSTATE_IDLE   0
 #define NETSTATE_CONNECTED 2
 #define NETSTATE_ERROR  3
 
-/* ---- z80board: FT245 受信リング(#59) ---------------------------------
+/* ---- z80-tkboard: FT245 受信リング(#59) ---------------------------------
  *   Z80_INT は FT245 ~RXF と PIC GP5(タイマ、2026-09-19 配線)のダイオード
  *   OR。crt0.s の ISR が SYS_STAT_PORT の bit6(~RXF)で振り分け、~RXF 側
  *   だけここへ受信バイトを積む(tick はカウントしない。GP5 側は isr_timer
@@ -328,6 +328,23 @@
 #define KW_RXBUF        0x9F00            /* unsigned char[256]。下位バイトは 0 であること */
 #define KW_RXBUF_SIZE   256
 #endif
+#endif
+
+/* File system guard (z80). FatFs and the disk drivers below it are not reentrant. The DRIVER calls them with the
+ * interrupts off, but the kernel's own callers ("> file", "< file", loading a command, the directory calls, rm /
+ * mkdir / mv, df, the log) ran with them on: the timer switched to a process that was inside FatFs too, and the
+ * disk was damaged (#484). While fs_busy is not 0 the scheduler does not switch (arch/common-z80/crt0-sched.inc).
+ * The other kernels make a system call with the interrupts off, or have their own guard (x86: kpreempt, x86_in_bios). */
+#if defined(ARCH_TI84PLUS)
+#define FS_NOGUARD                        /* the TI-84 kernel has 89 bytes left and the guard takes 93: not guarded */
+#endif
+#if !defined(PLAT_FLAT32) && !defined(ARCH_X86_IA16) && !defined(ARCH_M6502_NES) && !defined(FS_NOGUARD)
+extern unsigned char fs_busy;
+#define FS_ENTER()  (fs_busy++)
+#define FS_LEAVE()  (fs_busy--)
+#else
+#define FS_ENTER()  ((void)0)
+#define FS_LEAVE()  ((void)0)
 #endif
 
 #define ROUTE_CONSOLE   0                 /* コンソールへ(既定)         */
@@ -384,7 +401,7 @@
                                            * 合わなかったブロック。kexec は非 0 = 使用中と
                                            * みなして掴まず、sched_pick は飛ばす。誰も解放
                                            * しない。/bin/free のマップに 'x' で出る。
-                                           * crt0.s(z80pack / z80board)と一致させること。 */
+                                           * crt0.s(z80-z80pack / z80-tkboard)と一致させること。 */
 /* プロセス枠の物理的な範囲(block2..block7)。block0=kernel/shell、
  * block1=DRIVER 常駐なので、外部プロセスが使えるのはここだけ。
  *   ★1 プロセスが取れるブロック数に **政策上の上限は置かない**(TK 指示)。
@@ -418,7 +435,7 @@
 #elif defined(ARCH_Z80_GB)
    /* Game Boy: the timer interrupt switches every 10ms, but a waiting process (init, sh waiting for a key or for
     * its foreground job) gives its turn away at once. rst 0x10 = save / pick / restore without a tick
-    * (arch/z80-gb/<device>/crt0.s kyield_entry), as the z80board's call 0x006D. */
+    * (arch/z80-gb/<device>/crt0.s kyield_entry), as the z80-tkboard's call 0x006D. */
 #  define IRQ_OFF()  __asm di __endasm
 #  define IRQ_ON()   __asm ei __endasm
 #  define KYIELD()   __asm rst 0x10 __endasm

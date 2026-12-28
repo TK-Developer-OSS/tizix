@@ -2,8 +2,8 @@
 # test_dev_dd.py - /dev 生ブロックデバイス + dd の bs=/count=/skip= (#32)
 #
 #   ゲスト内では「何バイト取れたか」までしか見られないので、**中身の一致は
-#   ホスト側で確かめる**: 取り出した .IMG を mtools で driveb.dsk から
-#   吸い出し、生イメージ(drivea.dsk / driveb.dsk)の該当オフセットと cmp する。
+#   ホスト側で確かめる**: 取り出した .IMG を mtools で drivei.dsk から
+#   吸い出し、生イメージ(drivea.dsk / drivei.dsk)の該当オフセットと cmp する。
 #   その部分は python/run_dev_dd_check.sh 側。ここはゲストの挙動だけを見る。
 import os
 import sys
@@ -84,7 +84,7 @@ check("cat /dev/null", lambda g: g == "", "/dev/null は空(開けるように�
 
 # ---- 生デバイスから 1 セクタ ----
 check("dd if=/dev/fdb of=VBR.IMG bs=512 count=1",
-      lambda g: "1 blocks copied" in g, "drive B の VBR を 1 セクタ")
+      lambda g: "1 blocks copied" in g, "FAT ディスクの VBR を 1 セクタ")
 check("ls -l", lambda g: any("VBR.IMG" in L and "512" in L for L in g.splitlines()), "VBR.IMG が 512 バイト")
 
 # ---- skip= ----
@@ -97,7 +97,7 @@ check("ls -l", lambda g: any("S1.IMG" in L and "512" in L for L in g.splitlines(
 
 # ---- /dev/fda(boot ディスク)----
 #   drive A はゲストが書き換えないので、ホスト側のバイト比較が決定的になる。
-#   drive B の 2 セクタ目は FAT 本体で、ゲストがファイルを作った時点で変わる
+#   FAT ディスクの 2 セクタ目は FAT 本体で、ゲストがファイルを作った時点で変わる
 #   ── なので skip= の中身照合は A 側で行う(B 側は長さだけ見る)。
 check("dd if=/dev/fda of=BOOT.IMG bs=512 count=1",
       lambda g: "1 blocks copied" in g, "drive A の先頭セクタ")

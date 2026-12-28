@@ -23,8 +23,8 @@ SDCC_PFX = $(if $(strip $(SDCC_BIN)),$(SDCC_BIN)/,)
 AS = $(SDCC_PFX)sdasz80
 LD = $(SDCC_PFX)sdldz80
 MAKEBIN = $(SDCC_PFX)makebin
-# cpmsim は tizix のツリーの arch/z80pack/cpmsim(tests/run_rt.sh と同じ)。
-CPMSIM ?= ../arch/z80pack/cpmsim
+# cpmsim は tizix のツリーの arch/z80-z80pack/cpmsim(tests/run_rt.sh と同じ)。
+CPMSIM ?= ../arch/z80-z80pack/cpmsim
 
 # --tizix-user のアセンブルはこちらを使う。tizix.c がセグメント内 jp を jr へ
 # 落とすので、変換で挿入されたバイト分だけ ±127 を超えた jr が出うる。jrfix.py が
@@ -38,8 +38,8 @@ ASTZ     = $(PYTHON) jrfix.py
 DISK    ?= disks/drivea.dsk
 DISKFMT = ibm-3740
 CPMCP   = cpmcp
-# make tizix の転送先は tizix 本体の driveb.dsk(tizixcmd と同じ。旧 tzcc 単独時代の
-# disks/driveb.dsk は統合後のツリーに無く、mcopy が "Cannot initialize 'X:'" で落ちていた)。
+# make tizix の転送先は tizix 本体の drivei.dsk(tizixcmd と同じ。旧 tzcc 単独時代の
+# disks/drivei.dsk は統合後のツリーに無く、mcopy が "Cannot initialize 'X:'" で落ちていた)。
 DRIVEB  = $(TIZIX_DRIVEB)
 MCOPY   = mcopy
 # make test の [[ ]] は bash 構文(/bin/sh が dash の環境で落ちないように)。
@@ -164,7 +164,7 @@ cpm:
 	$(CPMSIM) -z
 
 # ================= Tizix ターゲット =================
-# 使用例: make tizix TEST_SRC=tests/ok_tz1.c  → name.bin を tizix の driveb.dsk の /bin へ転送
+# 使用例: make tizix TEST_SRC=tests/ok_tz1.c  → name.bin を tizix の drivei.dsk の /bin へ転送
 #   その後 'make tizixrun' で Tizix 起動 → シェルで name と入力。
 # カーネル低位ベクタ(実行時カーネルが設置)を固定番地に束縛。
 #   注: -g は「どこかで .globl(import) された symbol」にしか効かない。
@@ -184,27 +184,27 @@ tizix: $(TARGET) $(BUILD)/crt0_tizix.rel $(BUILD)/libtzc.lib
 	@echo ">>> $(BINNAME).bin ($$(stat -c %s $(BUILD)/prog.bin) bytes) を $(DRIVEB) の /bin に転送しました"
 	@echo ">>> 'make tizixrun' で Tizix 起動 → シェルで  $(BINNAME)  と入力"
 
-# Tizix 起動 (対話)。tizix 本体の make run(arch/z80pack で cpmsim を起動)。
+# Tizix 起動 (対話)。tizix 本体の make run(arch/z80-z80pack で cpmsim を起動)。
 tizixrun:
 	$(MAKE) -C $(TIZIX_ROOT) run
 
-# ---- tizix の user/*.c をそのまま tzcc でビルドして tizix の driveb.dsk へ ----
+# ---- tizix の user/*.c をそのまま tzcc でビルドして tizix の drivei.dsk へ ----
 # 使用例: make tizixcmd CMD=cp        （= ../user/cp.c を CP.BIN 化して
-#         ../arch/z80pack/disks/driveb.dsk の /bin/cp.bin に上書き）
+#         ../arch/z80-z80pack/disks/drivei.dsk の /bin/cp.bin に上書き）
 #   tizix の user/xxx.c は #include "stdio.h" を持つが、それは関数ポインタで
 #   drv_tbl を叩く SDCC 用。ここでは include/tizix.h を stdio.h として横に
 #   置き、素のプロトタイプ + crt0_tizix.s のトランポリンで解決する。
-#   FS 関数は drv_tbl(0x9000) 実体が要るので、対象 driveb.dsk のカーネル/DRIVER
+#   FS 関数は drv_tbl(0x9000) 実体が要るので、対象 drivei.dsk のカーネル/DRIVER
 #   が現行 tizix ビルドであること。
 # tzcc は tizix/tzcc/ に同居しているので既定は親ディレクトリ ".."。
 TIZIX_ROOT   ?= ..
 TIZIX_USER   ?= $(TIZIX_ROOT)/user
-TIZIX_DRIVEB ?= $(TIZIX_ROOT)/arch/z80pack/disks/driveb.dsk
+TIZIX_DRIVEB ?= $(TIZIX_ROOT)/arch/z80-z80pack/disks/drivei.dsk
 TZCMD_DIR     = $(BUILD)/tzcmd
 
 # EXTRA … TIZIX_USER 内の追加 .c ベース名（例: ls は EXTRA=getopt）。
 #          crt0_tizix と一緒にリンクする。
-# NOCOPY … 非空なら driveb.dsk への mcopy を省略（tizixcmds が一括で行う）。
+# NOCOPY … 非空なら drivei.dsk への mcopy を省略（tizixcmds が一括で行う）。
 EXTRA  ?=
 NOCOPY ?=
 
@@ -248,9 +248,9 @@ tizixcmd: $(TARGET) $(BUILD)/crt0_tizix.rel $(BUILD)/libtzc.lib $(if $(OVLVEC),$
 
 # ---- coreutils 一括ビルド（#26: iy_reg 卒業） ----
 # 使用例: make tizixcmds TIZIX_ROOT=/abs/path/to/tizix
-#   TIZIX_USERBIN が指す先（既定 $(TIZIX_ROOT)/build/arch/z80pack/user）へ .bin を置く。
-#   tizix 側 mkfatdisk.sh がそこを glob して driveb.dsk /bin へ載せる。
-TIZIX_USERBIN ?= $(TIZIX_ROOT)/build/arch/z80pack/user
+#   TIZIX_USERBIN が指す先（既定 $(TIZIX_ROOT)/build/arch/z80-z80pack/user）へ .bin を置く。
+#   tizix 側 mkfatdisk.sh がそこを glob して drivei.dsk /bin へ載せる。
+TIZIX_USERBIN ?= $(TIZIX_ROOT)/build/arch/z80-z80pack/user
 TIZIX_CMDS    ?= calli cat cp date dd df du echo free grep head history hwclock id ls mkdir mv rm rmdir rsyslog sed sleep spawn spawnc tail tee touch uname uniq uptime wc whoami
 # オーバーレイ → core ベクタ (#36 続き) を持つコマンド。「名前:OVLVEC 番地」。
 #   番地はオーバーレイ領域の直下(OVLADDR - 24)。a43eb6c で ovlmain にベクタを

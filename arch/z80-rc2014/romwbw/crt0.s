@@ -8,7 +8,7 @@
 ;       called again, so its code at the top of RAM is overwritten like the rest
 ;     - the SIO/2 (ports 0x80 A control, 0x81 A data, 0x82 B control, 0x83 B data), interrupt mode 1:
 ;         channel A = the console (115200 8N1 with the usual 7.3728MHz clock); a received byte interrupts and goes into
-;         the receive ring (KW_RXBUF, as on z80board; console.c reads it)
+;         the receive ring (KW_RXBUF, as on z80-tkboard; console.c reads it)
 ;         channel B = the timer: it sends bytes to nothing, and its "transmitter empty" interrupt comes once a byte,
 ;         11 bits (8 data, 2 stop) at its clock / 64.  The RC2014 has no timer of its own (no CTC on a Zed / Zed Pro),
 ;         so the Dual Clock module's CLOCK2 (channel B's clock) is set to 0.3072MHz: 436 interrupts/s, every 7th is a
@@ -112,7 +112,7 @@ isr:
 1$:     ld      a, (KW_RXHEAD)
         ld      l, a
         inc     a
-        ld      (KW_RXHEAD), a          ; no full check: an overflow overwrites the oldest (as on z80board)
+        ld      (KW_RXHEAD), a          ; no full check: an overflow overwrites the oldest (as on z80-tkboard)
         in      a, (0x81)
         ld      (hl), a
         in      a, (0x80)

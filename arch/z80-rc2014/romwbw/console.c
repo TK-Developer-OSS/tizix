@@ -1,6 +1,6 @@
 /* console.c - the RC2014 console: SIO/2 channel A, a serial terminal (115200 8N1).
  *   Sending is polled (RR0 bit 2, transmitter empty).  Received bytes come in by interrupt: crt0.s's ISR puts them in the
- *   KW_RXBUF ring (kmem.h, as on z80board), the only reader of the SIO's receiver, and this reads the ring.  The ISR
+ *   KW_RXBUF ring (kmem.h, as on z80-tkboard), the only reader of the SIO's receiver, and this reads the ring.  The ISR
  *   writes the head, this the tail: no interrupts off needed. */
 #include "console.h"
 #include "kmem.h"

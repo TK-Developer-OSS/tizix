@@ -1,6 +1,6 @@
 /* arch/x86-ia16/user/netcli16.c -- netcli.h(net_connect / net_read / net_write / net_close)の x86-ia16 実装
  *   ESP-AT(UART 経由。純正 ESP-AT でも python/at_modem.py でもよい)を 16550 で直接話す。
- *   z80board の user/netesp.c(常駐デーモン + 共有リング)とは違い、**コマンドのプロセスの中**で完結する
+ *   z80-tkboard の user/netesp.c(常駐デーモン + 共有リング)とは違い、**コマンドのプロセスの中**で完結する
  *   (常駐デーモンも syscall も要らない)。リアルモードのプロセスは I/O ポートを直接叩ける。
  *   使うコマンド(telnet / ntpdate / atcli / nettest / tzftp)は user/ の共通ソースのまま変更なし。
  *

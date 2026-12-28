@@ -15,10 +15,10 @@ BUILD=../build/tzcc/z80pack
 # SDCC は SDCC_BIN(tzcc/Makefile と同じ変数)か、無ければ PATH の sdasz80 の場所(#21)。
 SDCC=${SDCC_BIN:-$(dirname "$(command -v sdasz80 2>/dev/null || echo /nonexistent/sdasz80)")}
 [ -x "$SDCC/sdasz80" ] || { echo "sdasz80 が見つからない(PATH か SDCC_BIN= で指定)"; exit 1; }
-# cpmsim は tizix のツリーにある arch/z80pack/cpmsim を使う(CPMSIM= で差し替え可)。
+# cpmsim は tizix のツリーにある arch/z80-z80pack/cpmsim を使う(CPMSIM= で差し替え可)。
 # 以前は ./cpmsim(tzcc/ 直下)を見ていたが、そこには無く、全テストが「出力なし」で
 # FAIL していた(2026-09-25 時点で PASS=1 FAIL=44)。
-CPMSIM=${CPMSIM:-../arch/z80pack/cpmsim}
+CPMSIM=${CPMSIM:-../arch/z80-z80pack/cpmsim}
 [ -x "$CPMSIM" ] || { echo "cpmsim が無い: $CPMSIM(tizix で make するか CPMSIM= で指定)"; exit 1; }
 mkdir -p "$BUILD"
 

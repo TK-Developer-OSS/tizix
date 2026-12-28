@@ -1,6 +1,6 @@
 /* arch/x86-i386-unreal/dev_fda.c  --  /dev/fda 生ブロックデバイス(BIOS INT 13h フロッピー)
  *   dev_ops 経由でセクタ単位の読み出しを提供する。書き込みは未対応。
- *   arch/z80pack/dev_fda.c と対の実装(disk_read は diskio.c 経由で INT 13h へ)。
+ *   arch/z80-z80pack/dev_fda.c と対の実装(disk_read は diskio.c 経由で INT 13h へ)。
  */
 #include "ff.h"
 #include "dev.h"

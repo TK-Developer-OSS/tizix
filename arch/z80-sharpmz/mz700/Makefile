@@ -27,6 +27,10 @@ MZF    = disks/tizix.mzf
 DISK   = disks/tizix.wav
 FATDSK = disks/fat.img
 
+# Packages on the disk (arch/packages.mk); left out: the newer CORE and NET commands
+PACKAGES    ?= MINIMAL CORE NET
+PKG_EXCLUDE ?= $(PKG_CORE_MORE) $(PKG_NET_MORE)
+
 include ../../common-sdcc.mk
 
 $(OBJDIR)/boot.rel: boot.s | $(OBJDIR)
@@ -40,6 +44,7 @@ $(OBJDIR)/kernel.bin: $(OBJDIR)/kernel.ihx
 	dd if=$(OBJDIR)/kernel.img of=$@ bs=128 skip=2 count=$(NSEC) 2>/dev/null
 
 $(MZF): $(OBJDIR)/boot.ihx $(OBJDIR)/kernel.bin mkmzf.py
+	@mkdir -p $(dir $@)
 	python3 mkmzf.py $(OBJDIR)/boot.ihx $(OBJDIR)/kernel.bin $@
 
 # the tape: the MZF (the kernel, for the monitor) and then the volume in fast blocks (diskio.c)

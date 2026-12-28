@@ -3,7 +3,7 @@
  *   dd INPUT OUTPUT       : 位置引数でも可(後方互換)。
  *
  *   #32: bs= / count= / skip= / seek= を実装し、生ブロックデバイス
- *   (/dev/fda = cpmsim drive A、/dev/fdb = drive B = FAT ボリューム)を
+ *   (/dev/fda = cpmsim drive A、/dev/fdb = drive I = FAT ボリューム)を
  *   読み書きできるようにした。
  *     dd if=/dev/fdb of=VBR.IMG bs=512 count=1     … VBR を 1 セクタ取る
  *     dd if=VBR.IMG of=/dev/fdb bs=512 count=1     … 書き戻す

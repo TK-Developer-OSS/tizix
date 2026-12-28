@@ -19,6 +19,7 @@
 #include "kexec.h"
 #include "kmem.h"
 #include "io.h"        /* krun_wait: con_break / kputchar (#35) */
+#include "pipe.h"      /* krun_wait: kill_proc */
 
 /* ps 用にコマンド名/引数を中央表(KW_CMDNAME/KW_CMDARGS)へ書く。
  *   本家 Unix の p_comm と同じ発想でプロセス自身ではなくカーネル側に持つ ──
@@ -29,7 +30,7 @@
  *   args   : argpack の先頭 argc トークンをスペース区切りで詰める。
  *            7 文字超は切り詰め。どちらも NUL 終端。
  *   x86-ia16 は kwork に表を持っていないので対象外(#77 で当面リリース外)。
- *   #54: z80board の SD_DEBUG ビルドは ps 自体を落としている(builtin.c
+ *   #54: z80-tkboard の SD_DEBUG ビルドは ps 自体を落としている(builtin.c
  *   参照、プローブ用 ROM 容量確保のため)ので、使われないこの書き込みも
  *   一緒に外して容量を空ける。 */
 #if !defined(ARCH_X86_IA16) && !defined(SD_DEBUG)
@@ -684,7 +685,7 @@ unsigned char kload_driver(void)
 #define RELOC_OFF   0x29     /* 旧 iy_reg bin のフォールバック単一 reloc    */
 #define CTX_WORDS   7        /* iy,ix,hl,de,bc,af,PC                       */
 
-/* z80board 実機プローブ [k2]〜[k6](2026-09-19 のブリングアップで使用)。
+/* z80-tkboard 実機プローブ [k2]〜[k6](2026-09-19 のブリングアップで使用)。
  * sh.bin のロード各段(サイズ・ブロック・読込バイト数・sp/pc・入口の実 RAM
  * 読み戻し)を出す。再度使う時は 1 に。ROM が 0x8000 ハード上限なので、
  * 足りなければ他の機能を一時的に外すこと。 */
@@ -718,8 +719,11 @@ unsigned char kexec_argv(const char *fname, const char *argpack, unsigned char a
     volatile unsigned *ctx;
     unsigned char hdr[HDR_SIZE];
 
-    if (f_open(&fp, fname, FA_READ) != FR_OK)
+    FS_ENTER();                         /* until the file is closed: no switch to another process (kmem.h) */
+    if (f_open(&fp, fname, FA_READ) != FR_OK) {
+        FS_LEAVE();
         return 0xFF;
+    }
 #if KEXEC_PROBE && defined(ARCH_Z80BOARD)
     kprintf("[k2 sz=%u]", (unsigned)f_size(&fp));
 #endif
@@ -757,34 +761,33 @@ unsigned char kexec_argv(const char *fname, const char *argpack, unsigned char a
     nblk = 1;
     lim  = (unsigned long)BLK_SIZE;
     while (lim < fsz && nblk < PROC_BLK_N) { lim += (unsigned long)BLK_SIZE; nblk++; }
-    if (lim < fsz) { f_close(&fp); return 0; }   /* 物理枠(6 個)に載らない */
+    if (lim < fsz) goto nofit;                   /* 物理枠(6 個)に載らない */
 
     /* 像が占めるブロック数を控えてから、追加ブロックを足す。
      * 追加分は **像の後ろ**に付く(base + imgtop から)。
      * xblk は切り詰めない。載らなければここでエラーにする。 */
     imgtop = nblk * BLK_SIZE;
     nblk = nblk + xblk;
-    if (nblk > PROC_BLK_N) { f_close(&fp); return 0; }   /* 物理的に載らない */
+    if (nblk > PROC_BLK_N) goto nofit;                   /* 物理的に載らない */
 
     /* プロセス枠(block2 以降)を走査し、pid_tbl==0 が nblk 個連続する
      * 最初の場所を先頭ブロック n とする(1 個だけなら従来どおり先頭空き)。 */
     span = 0;
     n = PROC_BLK_HI;
     for (k = PROC_BLK_LO; k < PROC_BLK_HI; k++) {
-        /* 空きの直後の PID_CONT は持ち主のいない続き(Ctrl+C / kill は先頭だけ 0 にするので、
-         * vi など複数ブロックのプロセスの続きが残る)。空き扱いにして、"no free block" を防ぐ。 */
-#ifdef ARCH_Z80BOARD
-        if (PIDTBL[k] == 0) {            /* ROM の空きが無いので、この回収は載せない */
-#else
-        if (PIDTBL[k] == 0 || (span && PIDTBL[k] == PID_CONT)) {
-#endif
+        if (PIDTBL[k] == 0) {                     /* a stopped process frees its PID_CONT blocks itself (kill_proc) */
             span++;
             if (span == nblk) { n = k + 1 - nblk; break; }
         } else {
             span = 0;
         }
     }
-    if (n == PROC_BLK_HI) { f_close(&fp); return 0; }   /* nblk 連続の空きが無い */
+    if (n == PROC_BLK_HI) {                             /* nblk 連続の空きが無い */
+nofit:
+        f_close(&fp);
+        FS_LEAVE();
+        return 0;
+    }
 
     base = BLKBASE(n);
     top  = nblk * BLK_SIZE;                   /* プロセス空間サイズ(base+top=上端) */
@@ -816,6 +819,7 @@ unsigned char kexec_argv(const char *fname, const char *argpack, unsigned char a
     ps_note(n, fname, argpack, argc);
 #endif
     f_close(&fp);
+    FS_LEAVE();
 
     /* アドレスパッチ(reloc)は完全廃止。IYレジスタをベースアドレスとして実行する */
 
@@ -915,7 +919,7 @@ unsigned char krun_wait(const char *fname, const char *argpack, unsigned char ar
 
     while (PIDTBL[n] != 0) {            /* 前景待ち(sh の exec_external と同じ)*/
         if (con_break()) {              /* Ctrl+C → 子を刈る */
-            PIDTBL[n] = 0;
+            kill_proc(n);
             kputchar('\n'); kputchar('^'); kputchar('C'); kputchar('\n');
         }
     }
@@ -974,7 +978,7 @@ unsigned char kload_driver(void)
      *   DRIVER.BIN は **このカーネルの kernel.map の番地へ -g で直接リンク**
      *   される(user/Makefile FS_SYMS)。カーネルだけ焼き直して SD を古いまま
      *   にすると、DRIVER は新しいカーネルの別の関数の途中を呼び、「ls が動いた
-     *   直後に sh: ls: not found」のように無言でおかしくなる(z80board 実機で実害)。
+     *   直後に sh: ls: not found」のように無言でおかしくなる(z80-tkboard 実機で実害)。
      *   drv_tbl の後半はカーネル関数の番地そのものなので、ロード直後に 1 つ
      *   突き合わせれば食い違いが分かる。比べるのは con_break(drv_tbl[44]):
      *   **最後にリンクされる io.lib の中**にあるので、それより前のどこかが
@@ -983,7 +987,7 @@ unsigned char kload_driver(void)
      *   ※ sh.bin や tzcc のコマンドは固定ベクタと drv_tbl しか使わないので
      *     カーネルの番地には依存しない = DRIVER.BIN だけ見れば足りる。 */
     if (((unsigned *)DRIVER_BASE)[44] != (unsigned)con_break)
-        kprintf("driver.bin != ROM\n");   /* 短いのは z80board の ROM 残量のため */
+        kprintf("driver.bin != ROM\n");   /* 短いのは z80-tkboard の ROM 残量のため */
 
     return 0;                         /* 成功。PCB は crt0.s で PID_DRIVER 予約済み */
 }

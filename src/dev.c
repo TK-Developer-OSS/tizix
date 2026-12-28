@@ -15,17 +15,18 @@
  *       付けるとカーネルに 512B のバウンスバッファが要る。読み手は dd
  *       だけなので bs=512 を前提にした方が安い。
  *
- *   z80pack / z80board では (A) の fda エントリは撤去した。旧 arch/z80pack/
+ *   z80-z80pack / z80-tkboard では (A) の fda エントリは撤去した。旧 arch/z80-z80pack/
  *   dev_fda.c は dev_ops 前提で、しかも pdrv を無視して常に drive B を
  *   読んでいた ── 名前は fda なのに実体は B、かつ誰からも呼ばれていなかった。
- *   z80board の旧 arch/z80board/dev_fda.c も同じ理由で削除済み(#32 の
- *   z80board キャッチアップ)。
+ *   z80-tkboard の旧 arch/z80-tkboard/dev_fda.c も同じ理由で削除済み(#32 の
+ *   z80-tkboard キャッチアップ)。
  */
 #include "dev.h"
+#include "kmem.h"       /* FS_ENTER / FS_LEAVE */
 #include "vfs.h"
 #include <string.h>
 
-/* ---- (A) 旧 dev_ops 表(x86 / z80board が使う) ---- */
+/* ---- (A) 旧 dev_ops 表(x86 / z80-tkboard が使う) ---- */
 
 static int null_open(const char *path, int flags) { (void)path; (void)flags; return 0; }
 static int null_read(int fd, void *buf, unsigned n) { (void)fd; (void)buf; (void)n; return 0; } /* EOF */
@@ -173,7 +174,7 @@ static const struct dev_ops rgb_ops = {
 
 #if !defined(ARCH_X86_IA16)
 /* x86-ia16 以外は (B) を使う。dev_ops 版の fda は持たず、(A) の表は null だけ
- * (#32 で z80pack / z80board が (B) へ移行。m68k-mega 以降のポートも同じ)。 */
+ * (#32 で z80-z80pack / z80-tkboard が (B) へ移行。m68k-mega 以降のポートも同じ)。 */
 static const struct dev dev_tbl[] = {
     { "null", &null_ops },
 #if defined(PLAT_GPIODEV)
@@ -207,23 +208,23 @@ const struct dev *dev_lookup(const char *name)
 #if !defined(ARCH_X86_IA16)
 
 /* arch 提供: drive を明示して 512B セクタ 1 本を転送。
- *   z80pack: cpmsim FDC の drive(0=A/1=B)。
- *   z80board / m68k-mega: SD カード 1 枚のみなので drive は無視(arch/z80board/sdcard.s,
+ *   z80pack: 0 = cpmsim drive A, 1 = the FAT volume (drive I).
+ *   z80-tkboard / m68k-mega: SD カード 1 枚のみなので drive は無視(arch/z80-tkboard/sdcard.s,
  *   arch/m68k-mega/diskio.c
  *   _disk_raw_rw 参照)。op: 0=read 1=write。戻り 0=OK / 非0=エラー。
  *   ※ sect は 16bit 固定(この生ブロック経路の届く範囲は先頭 32MB)。
- *   z80board で SD カード全域に届く読み書きが要るのは FatFs 側
+ *   z80-tkboard で SD カード全域に届く読み書きが要るのは FatFs 側
  *   (diskio.c の disk_read/disk_write)で、そちらは 32bit 版
  *   disk_raw_rw32 を直接使っており、ここは経由しない。 */
 extern unsigned char disk_raw_rw(unsigned char drive, unsigned char *buf,
                                  unsigned sect, unsigned char op);
 
 #if defined(ARCH_Z80PACK)
-/* cpmsim のフロッピは 77 トラック × 26 セクタ × 128B = 256256B。
- * 512B セクタに直すと 500.5 本 → 端数を切って 500 本を上限にする。 */
-#define FD_NSECT  500
+/* cpmsim: drive A is a floppy of 77 x 26 x 128B (500 sectors of 512B and a rest that is not used),
+ * drive I a hard disk of 255 x 128 x 128B (8160 sectors). */
+#define FD_NSECT  (kind == KIND_FDA ? 500 : 8160)
 #else
-/* z80board: disk_raw_rw の sect が 16bit なので届く上限がそのまま上限
+/* z80-tkboard: disk_raw_rw の sect が 16bit なので届く上限がそのまま上限
  * (65536 セクタ = 32MB)。SD カード自体はもっと大きいが、この生ブロック
  * 経路(/dev/fda 相当)は当面この範囲で十分。 */
 #define FD_NSECT  65535
@@ -295,7 +296,9 @@ int kdev_stream(unsigned char kind, unsigned char op, void *buf,
     if (count & 511u) return -1;             /* セクタ粒度のみ */
 
     while (done < count) {
+        FS_ENTER();                          /* the disk driver is shared with FatFs */
         rc = dev_sector(kind, op, (unsigned char *)buf + done, dev_pos[fd]);
+        FS_LEAVE();
         if (rc < 0) return -1;
         if (rc == 0) break;                  /* 範囲外 = EOF */
         dev_pos[fd]++;

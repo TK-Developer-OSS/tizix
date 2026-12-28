@@ -87,10 +87,10 @@ void vfs_init(void)
     VTREE[1].type = VT_DIR;      VTREE[1].parent = 0;           vname_set(&VTREE[1], "dev");
     VTREE[2].type = VT_DEV_NULL; VTREE[2].parent = DEV_IDX;     vname_set(&VTREE[2], "null");
     VTREE[2].data = (void*)dev_lookup("null");
-    /* #32: 生ブロックデバイス。cpmsim の FDC ドライブ番号に 1:1 で対応する。
+    /* #32: 生ブロックデバイス。
      *   /dev/fda = drive A(boot + kernel が載っている floppy)
-     *   /dev/fdb = drive B(FatFs がマウントしている FAT12 ボリューム)
-     * VBR を取りたいなら FAT が載っているのは B 側なので /dev/fdb。
+     *   /dev/fdb = cpmsim の drive I(FatFs がマウントしている FAT12 ボリューム)
+     * VBR を取りたいなら FAT が載っているほうの /dev/fdb。
      * z80pack はノード type から kdev_rw が switch で振り分ける(関数ポインタを
      * 使わない掟。src/io.c 参照)。data は x86 の sysfile.c が dev_ops 経由で
      * 使うので、そちらのために dev_lookup の結果も入れておく。 */

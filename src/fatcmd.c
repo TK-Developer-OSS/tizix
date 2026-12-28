@@ -1,4 +1,4 @@
-/* fatcmd.c - FatFs backed builtins: mount + ls + cat (drive B / driveb.dsk)
+/* fatcmd.c - FatFs backed builtins: mount + ls + cat (z80pack: drive I / drivei.dsk)
  *
  *   read-only FAT12. f_mount is done once at shell start (fat_init).
  *   ls  : list root directory of the mounted FAT volume.
@@ -181,7 +181,7 @@ int fat_init(void)
     KD->inuse = 0;                          /* RAM ゴミ対策(builtin_init で 1 回)*/
     kpath_init();                           /* cwd = "/root" (BSS 非クリア対策) */
 #endif
-    return (int)f_mount(&fs, "", 1);        /* mount volume 0 (driveb) now。FR_OK=0 */
+    return (int)f_mount(&fs, "", 1);        /* mount volume 0 (drivei) now。FR_OK=0 */
 }
 
 /* fat_isdir : path(絶対パス)がディレクトリなら 1、さもなくば 0。
@@ -190,13 +190,17 @@ int fat_init(void)
 int fat_isdir(const char *path)
 {
     DIR dir;
+    unsigned char r = 0;
 
     if (path[0] == '/' && path[1] == 0)   /* root は常に存在 */
         return 1;
-    if (f_opendir(&dir, path) != FR_OK)
-        return 0;
-    f_closedir(&dir);
-    return 1;
+    FS_ENTER();
+    if (f_opendir(&dir, path) == FR_OK) {
+        f_closedir(&dir);
+        r = 1;
+    }
+    FS_LEAVE();
+    return r;
 }
 
 /* ==================================================================
@@ -228,8 +232,9 @@ int kdir_open(const char *path) __sdcccall(0)   /* 0=ok / -1=失敗 */
  * (slot 0 を二重に使わないため)。 */
 int kdir_open_abs(const char *path) __sdcccall(0)
 {
-    int v;
+    int v, r = -1;
 
+    FS_ENTER();
     /* 同時 1 個。前の反復が closedir されずに残っている場合(パイプの
      * writer/reader が kdir_read ループ中に kill された等)は、単一インスタンス
      * なので古い状態を回収してから続行する(inuse で弾くと以後 ls が全滅する)。 */
@@ -240,7 +245,7 @@ int kdir_open_abs(const char *path) __sdcccall(0)
     }
     v = vfs_resolve(path);
     if (v == VFS_ENOENT)
-        return -1;
+        goto out;
     if (v != VFS_FAT) {                          /* DEVFS ディレクトリのみ許可 */
         struct vnode *vn = vfs_node(v);
 #if defined(PLAT_GPIODEV)
@@ -252,13 +257,13 @@ int kdir_open_abs(const char *path) __sdcccall(0)
         }
 #endif
         if (!vn || vn->type != VT_DIR)
-            return -1;
+            goto out;
         KD->backend = 1;
         KD->devidx  = (unsigned char)v;
         KD->devnext = 0;
     } else {
         if (f_opendir(&KD->fdir, path) != FR_OK)
-            return -1;
+            goto out;
         KD->backend = 0;
         /* FAT が尽きたら vtree の root(idx 0)の子 = 合成ノード(/dev)へ続ける。
          * ルート以外は開始位置を VTREE の末尾にしておき、何も出さない。 */
@@ -266,12 +271,16 @@ int kdir_open_abs(const char *path) __sdcccall(0)
         KD->devnext = path[1] ? KW_VTREE_N : 0;
     }
     KD->inuse = 1;
-    return 0;
+    r = 0;
+out:
+    FS_LEAVE();
+    return r;
 }
 
 int kdir_read(char *name) __sdcccall(0)          /* 0=終端 / 1=ファイル / 2=ディレクトリ */
 {
     unsigned char i;
+    FRESULT fr;
 
     if (!KD->inuse) { name[0] = 0; return 0; }
 #if defined(PLAT_GPIODEV)
@@ -292,7 +301,10 @@ int kdir_read(char *name) __sdcccall(0)          /* 0=終端 / 1=ファイル / 
 #endif
 
     if (KD->backend == 0) {
-        if (f_readdir(&KD->fdir, &kdir_fno) == FR_OK && kdir_fno.fname[0] != 0) {
+        FS_ENTER();
+        fr = f_readdir(&KD->fdir, &kdir_fno);
+        FS_LEAVE();
+        if (fr == FR_OK && kdir_fno.fname[0] != 0) {
             for (i = 0; kdir_fno.fname[i] && i < KNAME_MAX - 1; i++)
                 name[i] = kdir_fno.fname[i];
             name[i] = 0;
@@ -323,8 +335,11 @@ unsigned long kdir_size(void) __sdcccall(0)
 
 void kdir_close(void) __sdcccall(0)
 {
-    if (KD->inuse && KD->backend == 0)
+    if (KD->inuse && KD->backend == 0) {
+        FS_ENTER();
         f_closedir(&KD->fdir);
+        FS_LEAVE();
+    }
     KD->inuse = 0;
 }
 
@@ -359,24 +374,39 @@ void kdir_close(void) __sdcccall(0)
 
 int kfs_mkdir(const char *path) __sdcccall(0)
 {
+    int r;
+
     path = KPATH1(path);
     if (vfs_resolve(path) != VFS_FAT) return KFS_DENY;
-    return (int)f_mkdir(path);
+    FS_ENTER();
+    r = (int)f_mkdir(path);
+    FS_LEAVE();
+    return r;
 }
 
 int kfs_unlink(const char *path) __sdcccall(0)
 {
+    int r;
+
     path = KPATH1(path);
     if (vfs_resolve(path) != VFS_FAT) return KFS_DENY;
-    return (int)f_unlink(path);
+    FS_ENTER();
+    r = (int)f_unlink(path);
+    FS_LEAVE();
+    return r;
 }
 
 int kfs_rename(const char *src, const char *dst) __sdcccall(0)
 {
+    int r;
+
     src = KPATH1(src);                  /* 2 引数なのでスクラッチを分ける */
     dst = KPATH2(dst);
     if (vfs_resolve(src) != VFS_FAT || vfs_resolve(dst) != VFS_FAT) return KFS_DENY;
-    return (int)f_rename(src, dst);
+    FS_ENTER();
+    r = (int)f_rename(src, dst);
+    FS_LEAVE();
+    return r;
 }
 
 /* ---- 出力リダイレクト (> file) ---- */
@@ -409,7 +439,9 @@ int redir_sink(int c)              /* io.c から直接呼ばれる */
         return c;
     }
 #endif
+    FS_ENTER();
     f_write(&redir_fp, &ch, 1, &bw);
+    FS_LEAVE();
     return c;
 }
 
@@ -462,8 +494,10 @@ int redir_begin(const char *fname, unsigned char append)   /* 0=ok, -1=fail */
         return -1;
     }
     /* > : 常に truncate 新規。 >> : 無ければ作り末尾へ seek(FA_OPEN_APPEND)。 */
+    FS_ENTER();
     r = f_open(&redir_fp, fname,
               append ? (FA_WRITE | FA_OPEN_APPEND) : (FA_WRITE | FA_CREATE_ALWAYS));
+    FS_LEAVE();
     if (r) { kprintf("redir: %s: %d\n", fname, r); return -1; }
     redir_active = 1;
     SET_OWNER(redir_owner);
@@ -498,7 +532,11 @@ void redir_end(void)
                 kprintf("%s\n", out);
         } else
 #endif
-        f_close(&redir_fp);
+        {
+            FS_ENTER();
+            f_close(&redir_fp);
+            FS_LEAVE();
+        }
         redir_active = 0;
     }
 }
@@ -507,14 +545,32 @@ void redir_end(void)
  * 出力側(redir_*)と完全対称。io.c の kgetchar が in_on フラグを見て
  * in_src() を「直接 call」する。関数ポインタ経由は iy 破壊のため禁止。 */
 static FIL  in_fp;
+#if defined(PLAT_FLAT32)
+static unsigned char in_buf[128], in_pos, in_len;
+#endif
 static unsigned char in_active = 0;
 
 int in_src(void)                   /* io.c から直接呼ばれる。-1 = EOF */
 {
     UINT br;
     char ch;
+    FRESULT r;
 
-    if (f_read(&in_fp, &ch, 1, &br) != FR_OK || br == 0)
+#if defined(PLAT_FLAT32)
+    /* Read ahead: FatFs has one sector buffer (FF_FS_TINY), so reading and writing two files byte by byte in turn
+     * swaps the sector for every byte - on an internal flash an erase each time. */
+    if (in_pos >= in_len) {
+        if (f_read(&in_fp, in_buf, sizeof in_buf, &br) != FR_OK || br == 0)
+            return -1;
+        in_len = (unsigned char)br;
+        in_pos = 0;
+    }
+    return (int)in_buf[in_pos++];
+#endif
+    FS_ENTER();
+    r = f_read(&in_fp, &ch, 1, &br);
+    FS_LEAVE();
+    if (r != FR_OK || br == 0)
         return -1;
     return (int)(unsigned char)ch;
 }
@@ -528,8 +584,13 @@ int in_begin(const char *fname)    /* 0=ok, -1=fail */
         kprintf("in: %s: not a readable file\n", fname);
         return -1;
     }
+    FS_ENTER();
     r = f_open(&in_fp, fname, FA_READ);
+    FS_LEAVE();
     if (r) { kprintf("in: %s: %d\n", fname, r); return -1; }
+#if defined(PLAT_FLAT32)
+    in_pos = in_len = 0;
+#endif
     in_active = 1;
     SET_OWNER(in_owner);
     in_enable(1);
@@ -540,7 +601,9 @@ void in_end(void)
 {
     if (in_active) {
         in_enable(0);              /* コンソールへ戻す(先に) */
+        FS_ENTER();
         f_close(&in_fp);
+        FS_LEAVE();
         in_active = 0;
     }
 }
@@ -614,8 +677,9 @@ void klog_write(const char *msg) __sdcccall(0)
         if (!disk_is_sd()) return;
     }
 #endif
+    FS_ENTER();
     r = f_open(&fp, KLOG_PATH, FA_WRITE | FA_OPEN_APPEND);
-    if (r) return;                      /* /var/log 未整備 (mkfatdisk 側の掟) 等 */
+    if (r) goto out;                    /* /var/log 未整備 (mkfatdisk 側の掟) 等 */
 
     t = *(volatile unsigned long *)KW_EPOCH_SEC;
     days = 0;
@@ -664,17 +728,19 @@ void klog_write(const char *msg) __sdcccall(0)
     f_write(&fp, pfx, 1, &bw);
 
     f_close(&fp);
+out:
+    FS_LEAVE();
 }
 
 /* df : マウント状態と容量を表示。ドライブ認識/空きの診断器。
  *   f_getfree の FRESULT でマウント健全性が分かる:
- *     no volume (3)  = FR_NOT_READY     … cpmsim に driveb 未接続
+ *     no volume (3)  = FR_NOT_READY     … cpmsim に drivei 未接続
  *     no volume (13) = FR_NO_FILESYSTEM … 接続済みだが FAT12 でない
  *     no volume (1)  = FR_DISK_ERR      … I/O エラー(diskio/デブロック)
  *   容量が出れば = マウント成功。ls 無言はルートが空なだけ。
  *
  *   単位: FatFs セクタ=512B。KB = セクタ/2 で 16bit に収める
- *   (バイト表示は driveb 250KB でも 16bit を溢れるため不可)。
+ *   (バイト表示は 250KB でも 16bit を溢れるため不可)。
  *   n_fatent/csize は 32bit だが値は数千。kprintf(%u) 直前に 16bit へキャスト。
  */
 /* kfs_df: 外部コマンド /bin/df(#56)へ容量を渡す。drv_tbl[47]。
@@ -688,8 +754,12 @@ unsigned long kfs_df(unsigned sel) __sdcccall(0)
 {
     FATFS *fp;
     DWORD  nclst;
+    FRESULT r;
 
-    if (f_getfree("", &nclst, &fp) != FR_OK) return 0xFFFFFFFFUL;
+    FS_ENTER();
+    r = f_getfree("", &nclst, &fp);
+    FS_LEAVE();
+    if (r != FR_OK) return 0xFFFFFFFFUL;
     if (sel == 0) nclst = fp->n_fatent - 2;
 #if FF_MAX_SS == 1024
     return nclst * fp->csize;            /* 1KB sectors (X68000 2HD) */

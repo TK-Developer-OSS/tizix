@@ -1,5 +1,5 @@
 /* user/cat.c - 外部コマンド cat(VFS 一本化 Step 8)
- *   cat FILE : fopen/fread/fclose(cp.c と同じ実績経路)
+ *   cat FILE... : fopen/fread/fclose(cp.c と同じ実績経路)
  *   cat      : stdin を EOF / ^D まで。`cat < FILE` やパイプ後段は sh /
  *              カーネル側の in_on / pipe_is_reader ルーティングで getchar が透過。
  *   #28 以降 sh は絶対化しない ── 相対パスはカーネル入口(kpath)が解決する。
@@ -23,13 +23,9 @@ int main(int argc, char **argv)
     FILE *fp;
     unsigned char buf[CAT_BUFSZ];
     size_t n, i;
-    int c;
+    int c, k, rc;
 
-    (void)argc;
-
-    path = (argv && argv[0] && argv[0][0]) ? argv[0] : 0;
-
-    if (path == 0) {                       /* stdin(< FILE / パイプ後段 / 端末)*/
+    if (argc < 1 || argv[0][0] == 0) {     /* stdin(< FILE / パイプ後段 / 端末)*/
         for (;;) {
             c = getchar();
             if (c == EOF) break;           /* < FILE / パイプの終端 */
@@ -39,19 +35,24 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    fp = fopen(path, "r");
-    if (fp == 0) {
-        prs("cat: ");
-        prs(path);
-        puts(": cannot open");
-        return 1;
+    rc = 0;
+    for (k = 0; k < argc; k++) {
+        path = argv[k];
+        fp = fopen(path, "r");
+        if (fp == 0) {
+            prs("cat: ");
+            prs(path);
+            puts(": cannot open");
+            rc = 1;
+            continue;
+        }
+        for (;;) {
+            n = fread(buf, 1, (size_t)CAT_BUFSZ, fp);
+            if (n == 0) break;             /* EOF */
+            for (i = 0; i < n; i++)
+                putchar(buf[i]);
+        }
+        fclose(fp);
     }
-    for (;;) {
-        n = fread(buf, 1, (size_t)CAT_BUFSZ, fp);
-        if (n == 0) break;                 /* EOF */
-        for (i = 0; i < n; i++)
-            putchar(buf[i]);
-    }
-    fclose(fp);
-    return 0;
+    return rc;
 }

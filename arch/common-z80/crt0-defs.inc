@@ -1,5 +1,5 @@
 ;===================================================================
-; arch/common-z80/crt0-defs.inc - z80 系 crt0 の共通宣言(z80pack / z80board)
+; arch/common-z80/crt0-defs.inc - z80 系 crt0 の共通宣言(z80-z80pack / z80-tkboard)
 ;
 ;   arch/<arch>/crt0.s が先頭で .include する。ボードに依らないもの ──
 ;   カーネル側シンボルの宣言と、block0 のワーク番地・pid の予約値 ── だけを置く。
@@ -18,6 +18,7 @@
 
         .globl  _init
         .globl  _plt_interrupt
+        .globl  _fs_busy          ; kernel.c: not 0 while the kernel is inside FatFs / a disk driver (no switch)
         .globl  _kprintf          ; io.c: 書式変換(0x0047)
         .globl  _kputchar         ; io.c: 1バイト出力/物理層内包(0x003E)
         .globl  _kgetchar         ; io.c: 1バイト入力/物理層内包(0x0041)
@@ -27,7 +28,7 @@
         .globl  _time_set         ; kernel.c: Unix 秒設定 (0x004D, DATE.BIN import)
         ; ---- ABI統一ランタイム(ivthelpers)を固定IVT番地に公開 (0x0052〜) ----
         ;   sdcccall(0) の外部コマンド/ドライバ/tzcc(TZVEC)が -g __divuint=0x0052 等で
-        ;   この番地を直接叩くので、z80pack ⇔ z80board で 1 バイトもずらせない。
+        ;   この番地を直接叩くので、z80pack ⇔ z80-tkboard で 1 バイトもずらせない。
         ;   実体は src/ivthelpers.c(カーネル内)。ここでグローバル参照して実体を
         ;   リンクに取り込む(未使用でも常駐させる)。
         .globl  __divuint
@@ -47,7 +48,7 @@
 
 ; ---- scheduler PCB (block0 work area, kmem.h と一致させること) ----
 ;   RAM 側のレイアウトは arch に依存しない(DATA_LOC=0x8000 が z80pack と
-;   z80board で揃っている前提)。
+;   z80-tkboard で揃っている前提)。
 KW_PIDTAB  = 0x8400        ; pid_tbl[block] 0..7 (8B). 0=free
 KW_SPTBL   = 0x8408        ; sp_tbl[block]  0..7 (2B each)
 KW_CURRENT = 0x8418        ; current running block (1B)

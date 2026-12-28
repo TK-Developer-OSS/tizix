@@ -42,7 +42,7 @@
 #define UART_RXRDY       0x02
 
 /* SD カード(Mega が SPI で実 SD を relay する MMIO)。
- * 設計原則: z80pack/z80board と同じく FatFs(ff.c)は 68000 側カーネルで
+ * 設計原則: z80-z80pack/z80-tkboard と同じく FatFs(ff.c)は 68000 側カーネルで
  * 動かし、Mega は FAT を一切知らない「生セクタの読み書き係」に徹する
  * (kernel が FatFs を代行する側、Mega は disk_read/disk_write の物理層)。
  *

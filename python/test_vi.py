@@ -378,12 +378,12 @@ print(f"[{'OK ' if ok_diff else 'FAIL'}] 差分描画: 移動 {move_bytes}B / �
 # ---- ブロック不足(vi は 3 連続ブロックを要求する。#69 で 4 → 3)----
 #   sh が 3 ブロック、プロセス枠は block2..7 の 6 個。背景ジョブが 1 個でも
 #   居ると sh(3) + sleep(1) + vi(3) = 7 で取れない。クラッシュせず sh が
-#   報告することを見る。z80board では sleep が即座に終わってこれが通って
+#   報告することを見る。z80-tkboard では sleep が即座に終わってこれが通って
 #   いた(KYIELD が tick を進めていた。#71)。
 #   最後に置いてあるのは、失敗しても後続テストを巻き込まないため。
 #   z80 の 4KB ブロック 6 個という枠の話なので、スロット方式のアーキ(m68k-mega /
 #   esp32-wroom-32e: vi は 1 スロットで、空きも十分ある)では検査しない。
-if tzpaths.ARCH in ("z80pack", "z80board"):
+if tzpaths.ARCH in ("z80-z80pack", "z80-tkboard"):
     run("echo x > VI4.TXT")
     run("sleep 6 &")
     got = run("vi VI4.TXT", 8.0)

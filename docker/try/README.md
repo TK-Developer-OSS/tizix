@@ -4,7 +4,7 @@
 Run prebuilt tizix binaries across three different simulators.
 
   tizix              z80pack (cpmsim, Z80)        To quit: Ctrl+\
-  tizix z80board     Homebrew Z80 board (z80boardsim) To quit: Ctrl+\
+  tizix z80-tkboard     Homebrew Z80 board (z80boardsim) To quit: Ctrl+\
   tizix m68k         68000 (m68ksim)              To quit: Ctrl+]
   tizix reset        Restore disk images to their default state
 

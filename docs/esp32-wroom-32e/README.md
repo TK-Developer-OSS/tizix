@@ -146,7 +146,7 @@ A slot is one 16KB code block plus one 16KB data block.  `PLAT_NSLOT=6` (slot 0 
   included, and writes `/dev/rgb`.
 - `esp32-rgb` still works and also defaults to GPIO 16.  I2C defaults to SDA 21 / SCL 22, SPI to SCK 18 / MOSI 23 /
   MISO 19 / CS 5; `-p` changes them.
-- Network commands in `/bin`: `telnet nettest ifconfig netstat ping dig curl arp nc mcpd`.  `curl` does https with
+- Network commands in `/bin`: `telnet nettest ifconfig netstat hostname ping dig host nslookup curl arp nc route mcpd`.  `curl` does https with
   certificate checks, so the clock must be set (by SNTP) first.
 
 ## Open issues

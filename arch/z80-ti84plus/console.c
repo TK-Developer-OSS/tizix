@@ -128,7 +128,7 @@ int con_rx_ready(void)
            *(volatile unsigned char *)KW_RXTAIL;
 }
 
-/* Take one byte from the ring. Call it only when con_rx_ready() is true (the same contract as z80board). */
+/* Take one byte from the ring. Call it only when con_rx_ready() is true (the same contract as z80-tkboard). */
 unsigned char con_getc(void)
 {
     unsigned char t = *(volatile unsigned char *)KW_RXTAIL;

@@ -7,7 +7,7 @@
 #   proc_wake しない)が sched_pick に永久に飛ばされて止まった。次もパイプの
 #   reader なら writer の最初の proc_wake が偶然落とすので見えにくい。
 #   kexec がブロックを渡す前に blocked を落とす修正の回帰テスト。
-#   TIZIX_ARCH=z80board でも回る(tzpaths)。
+#   TIZIX_ARCH=z80-tkboard でも回る(tzpaths)。
 import os
 import sys
 import pty

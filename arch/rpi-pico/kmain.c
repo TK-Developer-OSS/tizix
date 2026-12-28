@@ -58,7 +58,7 @@ void pico_wifi_late_init(void) {
 }
 
 // 16-second boot countdown with XMODEM trigger check
-// Runs AFTER stdio/UART initialization - matches z80board boot.s flow:
+// Runs AFTER stdio/UART initialization - matches z80-tkboard boot.s flow:
 // UART init -> countdown with display -> main
 // 起動時の待ち秒数。エミュレータの回帰用ビルドでは -DBOOT_COUNTDOWN_SEC=1 などで短くする
 #ifndef BOOT_COUNTDOWN_SEC
@@ -148,7 +148,7 @@ int main() {
     pid[0] = PID_IDLE;
     for (int i = 1; i < 4; i++) pid[i] = PID_FREE;
 
-    // Initialize stdio (USB CDC) FIRST - like z80board UART init
+    // Initialize stdio (USB CDC) FIRST - like z80-tkboard UART init
     stdio_init_all();
 
     // Wait for USB CDC connection (up to 3 seconds) with fast LED blinking

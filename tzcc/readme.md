@@ -48,13 +48,13 @@ ssh -i <秘密鍵> <ユーザー>@<ビルドホスト>
 
 CP/M 2.2 は卒業。次の動作環境は自作OS **Tizix**（`~/z80pack/tizix/`）。
 
-- **disks/ を差し替え済み**（コピー元 tizix 側は 2026/08/29 に `../tizix/arch/z80pack/disks/` へ移動）:
-  - `disks/drivea.dsk`  ← `../tizix/arch/z80pack/disks/drivea.dsk`（Tizix ブート floppy: boot.s + kernel.bin）
-  - `disks/driveb.dsk`  ← `../tizix/arch/z80pack/disks/driveb.dsk`（FAT12。ユーザ `.BIN` を置く領域）
+- **disks/ を差し替え済み**（コピー元 tizix 側は 2026/08/29 に `../tizix/arch/z80-z80pack/disks/` へ移動）:
+  - `disks/drivea.dsk`  ← `../tizix/arch/z80-z80pack/disks/drivea.dsk`（Tizix ブート floppy: boot.s + kernel.bin）
+  - `disks/drivei.dsk`  ← `../tizix/arch/z80-z80pack/disks/drivei.dsk`（FAT12。ユーザ `.BIN` を置く領域）
   - `disks/drivea.dsk_cpm_bk` … 旧 CP/M イメージ（テスト COM 入り）を退避
   - `disks/drivea.dsk_bk`     … さらに古い無改変 CP/M イメージ（08/26）
-  - ※ tzcc 側 `disks/` を `arch/z80pack/disks/` へ揃えるかは保留（`make clean` が
-    `rm -rf arch/z80pack` なので、揃えるなら clean を disks 温存にする必要あり）。
+  - ※ tzcc 側 `disks/` を `arch/z80-z80pack/disks/` へ揃えるかは保留（`make clean` が
+    `rm -rf arch/z80-z80pack` なので、揃えるなら clean を disks 温存にする必要あり）。
 - `cd tzcc && ./cpmsim -z` で **Tizix が起動**（`# ` プロンプト。`FAT Drive DETECTED` /
   `System Driver LOADED` を確認済み）。同じ z80pack cpmsim バイナリ。
 - **注意**: 旧 `make com` / `make cpm` は drivea.dsk を CP/M 前提で扱う（`cpmcp -f ibm-3740`）。
@@ -126,7 +126,7 @@ CP/M 2.2 は卒業。次の動作環境は自作OS **Tizix**（`~/z80pack/tizix/
    `_puts`/`_printf`/string 系は後続。
 3. **【済】`make tizix TEST_SRC=…`** … `./tzcc --tizix-user` → `sdasz80` →
    `sdldz80 -n -i -b _CODE=0x0000 -g ___sdcc_call_hl=0x0050 -g _kexit=0x003B -g _kputchar=0x003E -g _kgetchar=0x0041`
-   （crt0_tizix.rel + prog.rel）→ `makebin -p` → `.BIN` → `mcopy -o` で driveb.dsk(FAT12) へ →
+   （crt0_tizix.rel + prog.rel）→ `makebin -p` → `.BIN` → `mcopy -o` で drivei.dsk(FAT12) へ →
    `./cpmsim -z` 起動 → シェル `# ` で `NAME`。
    ※ `-g sym=addr` は「どこかで `.globl`(import) された symbol」にしか効かない。未参照を
      並べると `No definition of symbol`。
@@ -852,7 +852,7 @@ ok_24.c 側のバグ**でコンパイラは正常だった:
   → それ自体は IY 加算不要。`_puts`/`_printf`/string 系は未実装（次フェーズ）。
 - **`Makefile`: `make tizix TEST_SRC=…`** 追加。`SRCS` に `tizix.c`。
   `sdldz80 -n -i -b _CODE=0x0000 -g ___sdcc_call_hl=0x0050 -g _kexit=0x003B -g _kputchar=0x003E -g _kgetchar=0x0041`
-  → `makebin -p` → `mcopy -o` で `disks/driveb.dsk` へ `NAME.BIN`。
+  → `makebin -p` → `mcopy -o` で `disks/drivei.dsk` へ `NAME.BIN`。
 
 **検証（Tizix 実機 = `printf 'NAME\015\012' | ./cpmsim -z`）**:
 - `tests/ok_tz1.c`（`putchar` のみ）→ `OKTZ1.BIN` 229B → シェル `# OKTZ1` → `OK` → クリーンに `# ` 復帰。
@@ -867,17 +867,17 @@ ok_24.c 側のバグ**でコンパイラは正常だった:
 Tizix 実機で確認しながら再開。案B（ローカルを ix フレーム化）は codegen 最適化として後日。
 
 
-### 完了報告 (2026/08/29) 追記13 — スタティックリンク / arch/z80pack ビルドレイアウト / make runtest
+### 完了報告 (2026/08/29) 追記13 — スタティックリンク / arch/z80-z80pack ビルドレイアウト / make runtest
 
 - **tzcc をスタティックリンク化**: rocky9 に `sudo dnf install -y glibc-static` を導入。
   Makefile の `STATIC` プローブが `-static` 可能を検出し、`tzcc` は
   `file` → "statically linked" / `ldd` → "not a dynamic executable" に。任意の x86 Linux で動く。
-- **ビルド成果物を `arch/z80pack/` 以下に集約**（src を散らかさない）。ルートに残るのは `tzcc` のみ。
+- **ビルド成果物を `arch/z80-z80pack/` 以下に集約**（src を散らかさない）。ルートに残るのは `tzcc` のみ。
   - `OBJS = $(SRCS:%.c=$(BUILD)/%.o)`、`$(BUILD)/%.o: %.c | $(BUILD)`（order-only 依存）
   - `crt0.s` / `crt0_tizix.s` は `$(BUILD)/` にコピーしてからアセンブル（sdasz80 は `.lst`/`.sym`
     をソースと同じ場所に吐くため）。`crt0_cpm.s` は元々 `$(BUILD)/` へ生成。
   - test の中間 `.s` は `tzcc -o $(BUILD)/名前.s`。`.rel/.ihx/.bin/.com/.map` すべて `$(BUILD)/`。
-  - `make clean` = `rm -rf arch/z80pack` + `rm -f tzcc ast.txt`。`.gitignore` に `/arch/`。
+  - `make clean` = `rm -rf arch/z80-z80pack` + `rm -f tzcc ast.txt`。`.gitignore` に `/arch/`。
   - **注意**: parse 時 `$(shell mkdir)` だと `make clean all` で clean 後に消えたまま all が
     走り失敗する。order-only 依存 `| $(BUILD)` + `$(BUILD): mkdir -p` で解決。
 - **`make runtest`（`tests/run_rt.sh`）**: 各 `ok_*.c` を cpmsim ベアメタルで実行し、
@@ -1017,7 +1017,7 @@ Tier3 の最優先項目。`tests/ok_12.c` の `buf[9]='\0'` が捨てられて�
   - `ld de,#off` は数値なので `--tizix-user` 変換は base の `ld hl,#var`/`ld hl,(var)` だけ IY 化。
   - `is_expr_node` に `NODE_MEMBER` 追加。
 - **Makefile バグ修正**: 追記13 で `$(BUILD):` ルールを `all:` より前に置いたため
-  `make`（引数なし）が「ディレクトリ arch/z80pack を作る」を default goal にしてしまい
+  `make`（引数なし）が「ディレクトリ arch/z80-z80pack を作る」を default goal にしてしまい
   何もビルドしなかった。`.DEFAULT_GOAL := all` を追加し `all` を先頭へ。
   （`make test`/`make runtest` は `$(TARGET)` 依存で再ビルドされていたので機能検証は有効だった）
 - **テスト**: `tests/ok_32.c`（`typedef struct Point{int x;int y;int tag;struct Point*next;}` /
@@ -1278,8 +1278,8 @@ tzcc `--tizix-user` でビルドする経路を実用化する。branch `feat/ti
   するのでテールジャンプで ABI 透過。putchar/getchar/puts/printf は crt0_tizix 自前実装。
 - **`include/tizix.h`** 新規 (tzcc 用の素プロトタイプ stdio) + Makefile
   **`make tizixcmd CMD=<name>`**: `../tizix/user/<name>.c` をコピー・`tizix.h` を
-  `stdio.h` として横に置き `--tizix-user` ビルド、`.BIN` を `../tizix/arch/z80pack/
-  disks/driveb.dsk` の `/bin/<name>.bin` へ mcopy。
+  `stdio.h` として横に置き `--tizix-user` ビルド、`.BIN` を `../tizix/arch/z80-z80pack/
+  disks/drivei.dsk` の `/bin/<name>.bin` へ mcopy。
 - **codegen バグ修正**:
   1. `char **argv` の `s = argv[i]`(ポインタ配列パラメータの添字代入)が無出力だった
      → `NODE_PTR_DECL` に式初期化子ケース追加。

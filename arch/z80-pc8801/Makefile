@@ -26,6 +26,10 @@ TZDEFS = -DTROWS=19 -DVI_NAME_RIGHT
 DISK   = disks/drivea.d88
 FATDSK = disks/driveb.d88
 
+# Packages on the disk (arch/packages.mk); left out: the newer CORE and NET commands
+PACKAGES    ?= MINIMAL CORE NET
+PKG_EXCLUDE ?= $(PKG_CORE_MORE) $(PKG_NET_MORE)
+
 include ../common-sdcc.mk
 
 # ---- boot binary ----

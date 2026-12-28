@@ -52,7 +52,7 @@ void init(void)
                                           * が無い旧ディスクでは klog_write が黙って何もしない) */
         PLAT_LATE_INIT();
 
-        /* z80board 実機プローブ [i1]〜[i3](2026-09-19 のブリングアップで使用)。
+        /* z80-tkboard 実機プローブ [i1]〜[i3](2026-09-19 のブリングアップで使用)。
          * 再度使う時は 1 に(src/kexec.c の KEXEC_PROBE と併用)。 */
 #define INIT_PROBE 0
         for (;;) {
@@ -71,7 +71,7 @@ void init(void)
             kprintf("[i3 pid=%u]\n", (unsigned)pid[n]);  /* sh 起動待ちへ入る */
 #endif
             while (pid[n] != 0)          /* sh の終了を待って respawn */
-                PLAT_IDLE();             /* 既定は KYIELD(z80board: タイマ未結線なので自分から譲る #54) */
+                PLAT_IDLE();             /* 既定は KYIELD(z80-tkboard: タイマ未結線なので自分から譲る #54) */
         }
     }
     for (;;)

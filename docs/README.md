@@ -3,14 +3,14 @@
 One page per ARCH.  Each page has the same four parts: **Structure** (the parts and the memory map),
 **Implementation notes** (the techniques that are not obvious, and why), **Running it** (build, run, test, cautions)
 and **Open issues** (provisional points, known problems, what is not done).  The top [README](../README.md) has the
-overview and the list of targets.
+overview and the list of targets.  [Command packages](packages.md) says which commands go on which disk.
 
 ## Z80 and SM83
 
 | ARCH | Target |
 | --- | --- |
-| [z80pack](z80pack/README.md) | z80pack cpmsim, the default target and the main regression suite.  Also: [tz80, the single-step Z80 debugger](z80pack/tz80.md) |
-| [z80board](z80board/README.md) | Homebrew Z80 board (32KB ROM, SD card, FT245 USB serial) |
+| [z80-z80pack](z80-z80pack/README.md) | z80pack cpmsim, the default target and the main regression suite.  Also: [tz80, the single-step Z80 debugger](z80-z80pack/tz80.md) |
+| [z80-tkboard](z80-tkboard/README.md) | Homebrew Z80 board (32KB ROM, SD card, FT245 USB serial) |
 | [z80-pc8801](z80-pc8801/README.md) | NEC PC-8801 on M88 |
 | [msx](msx/README.md) | MSX2 on openMSX |
 | [z80-trs80](z80-trs80/README.md) | TRS-80 Model 4P on xtrs |

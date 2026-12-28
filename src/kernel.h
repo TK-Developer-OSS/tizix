@@ -3,7 +3,7 @@
 
 /* 1 秒あたりの plt_interrupt() 呼び出し回数。date/sleep の秒換算に直結。
  * z80pack は cpmsim の仮想 100Hz デバイス(port 27)で正確に 100。
- * z80board は PIC(PIC_RESET_IC.X)が Z80 /INT を外部駆動しており実測未校正
+ * z80-tkboard は PIC(PIC_RESET_IC.X)が Z80 /INT を外部駆動しており実測未校正
  * ── 確定するまで暫定で 100 のまま(arch.mk の PLAT_DEF で -DTICK_HZ=<実測値>
  * を渡せば上書きできる)。 */
 #ifndef TICK_HZ

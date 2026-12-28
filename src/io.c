@@ -18,7 +18,7 @@
  *   経緯: 当初は cpmsim の port 0/1 をここに直書きし(「con.c への分離は
  *   しない。実機分岐は実機移行段でまとめる」)、arch 分離で con.c を
  *   arch/<arch>/console.c へ移したあとも繋ぎ替えが後回しのままだった。
- *   2026-09-30 に z80pack と z80board を繋いだ(z80board の ROM は、誰も呼ばなく
+ *   2026-09-30 に z80pack と z80-tkboard を繋いだ(z80-tkboard の ROM は、誰も呼ばなく
  *   なっていた readline を src/sh.c へ移して空けた)。
  *
  *   kputchar: 物理層 + redir_on("> file") + CUR_ROUTE(/dev/null) +
@@ -91,7 +91,7 @@ void in_enable(unsigned char on) { in_on = on; }
 /* kputchar: カーネルの 1 バイト出力。物理層を内包。 */
 #if defined(ARCH_Z80BOARD)
 /* 1 の間はリダイレクト/パイプを無視して物理コンソールへ出す。ディスク
- * ドライバ(arch/z80board/diskio.c)がエラー/ログを出すときに立てる ──
+ * ドライバ(arch/z80-tkboard/diskio.c)がエラー/ログを出すときに立てる ──
  * `ls > file` 中にディスクの表示がファイル書き込み(f_write)へ流れると
  * FatFs が再入して壊れるため(#54)。 */
 unsigned char kcon_direct;
@@ -173,7 +173,7 @@ int kgetchar(void)
             return c;
         }
         IRQ_ON();
-        KYIELD();                  /* z80board: 入力待ちの間に他を回す(タイマ無し) */
+        KYIELD();                  /* z80-tkboard: 入力待ちの間に他を回す(タイマ無し) */
 #if defined(ARCH_RPI_PICO)
         /* PLAT_FLAT32(Pico W等)は KYIELD が no-op なので、
          * USB CDC 割り込み処理のために tud_task() を呼ぶ。
@@ -190,7 +190,7 @@ int kgetchar(void)
  *   読むコマンドが使う ── シーケンス番号 3 や CRC に 0x03 が現れると、sh の前景待ち
  *   (con_break)がそれを Ctrl+C と取って rx を kill していた。
  *   PLAT_FLAT32: syscall 35。z80 は同じ中身を DRIVER の drv_conraw(drv_tbl[48])に置く
- *   (z80board のカーネル ROM に余地が無いため)。 */
+ *   (z80-tkboard のカーネル ROM に余地が無いため)。 */
 void con_setraw(unsigned char on) __sdcccall(0)
 {
     KCONRAW = on ? *(volatile unsigned char *)KW_CURRENT : 0;
@@ -205,7 +205,7 @@ int con_break(void)
 {
     int c;
 
-    /* z80board: sh の前景待ち / krun_wait はここをポーリングする。タイマが
+    /* z80-tkboard: sh の前景待ち / krun_wait はここをポーリングする。タイマが
      * 無いので、ここで譲らないと子に CPU が渡らない。 */
     KYIELD();
 #if defined(ARCH_RPI_PICO)
@@ -271,4 +271,4 @@ int kprintf(const char *fmt, ...)
 
 /* readline(行編集)は src/sh.c へ移した(2026-09-30)。呼ぶのはカーネル内蔵の sh だけで、
  * sh を外部コマンドにしたアーキ(z80 / m68k-mega / esp32)では誰も呼ばないのに、
- * ここにあると io.rel と一緒に丸ごとリンクされていた(z80board の ROM で 230 バイト)。 */
+ * ここにあると io.rel と一緒に丸ごとリンクされていた(z80-tkboard の ROM で 230 バイト)。 */

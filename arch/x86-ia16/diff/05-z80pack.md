@@ -1,12 +1,12 @@
 # #172 z80pack との比較 (ブロック/オーバーレイ型 vs セグメント型)
 
-本ドキュメントでは、`arch/z80pack`（Z80 cpmsim環境、ブロック・オーバーレイ型）と `arch/x86-ia16`（8086 16bit実モード、セグメント型）のアーキテクチャ設計を比較し、共通ソース層 (`src/`) と arch 層の切り分け、および x86-ia16 における設計上の逸脱箇所と判断材料を整理する。
+本ドキュメントでは、`arch/z80-z80pack`（Z80 cpmsim環境、ブロック・オーバーレイ型）と `arch/x86-ia16`（8086 16bit実モード、セグメント型）のアーキテクチャ設計を比較し、共通ソース層 (`src/`) と arch 層の切り分け、および x86-ia16 における設計上の逸脱箇所と判断材料を整理する。
 
 ---
 
 ## 1. z80pack が arch 層に持つ要素と x86-ia16 の対応表
 
-| 項目 | `arch/z80pack` (Z80 cpmsim) | `arch/x86-ia16` (8086 16bit実モード) |
+| 項目 | `arch/z80-z80pack` (Z80 cpmsim) | `arch/x86-ia16` (8086 16bit実モード) |
 |---|---|---|
 | **ビルド基盤** | `common-sdcc.mk` + `arch/common-z80/*.inc` | 独自 `Makefile` (`ia16-elf-gcc`, `-mcmodel=tiny`) |
 | **コンソール (`console.c`)** | ポート 0 (status) / 1 (data) の I/O ポートアクセス | I/O ポート 0x3F8 (UART) または BIOS 呼び出し等 |

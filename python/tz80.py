@@ -20,7 +20,7 @@ import z80
 
 HERE   = os.path.dirname(os.path.abspath(__file__))
 STATE  = os.path.join(HERE, "tz80_state")
-DISKS  = os.path.abspath(os.path.join(HERE, "..", "arch", "z80pack", "disks"))
+DISKS  = os.path.abspath(os.path.join(HERE, "..", "arch", "z80-z80pack", "disks"))
 BLOB   = os.path.join(STATE, "state.bin")     # 完全状態(regs+mem)。source of truth
 REGS   = os.path.join(STATE, "regs.txt")      # 人間可読ビュー(編集可 → step 冒頭で反映)
 MEMHEX = os.path.join(STATE, "mem.hex")
@@ -31,11 +31,13 @@ SCREEN = os.path.join(STATE, "screen.log")   # 画面表示 + 全レジスタを
 WATCH  = os.path.join(STATE, "watch.txt")
 SNAP   = os.path.join(STATE, "snap")
 DA_IMG = os.path.join(STATE, "drivea.img")    # セッション内の可変ディスクイメージ
-DB_IMG = os.path.join(STATE, "driveb.img")
+DB_IMG = os.path.join(STATE, "drivei.img")
 
 SPT       = 26          # cpmsim フロッピー sectors/track (128B)
 SECSZ     = 128
 FLOPPY_SZ = 77 * SPT * SECSZ
+HD_SPT    = 128         # drive I: 255 tracks of 128 sectors, the FAT volume
+HD_SZ     = 255 * HD_SPT * SECSZ
 
 # state blob 内レジスタ offset(probe で確認。little-endian 16bit)
 RO = {"bc":0, "de":2, "hl":4, "af":6, "pc":8, "sp":10,
@@ -104,7 +106,7 @@ class Sim:
     def __init__(self):
         self.m = z80.Z80Machine()
         self.io = default_io()
-        self.disk = {0: bytearray(FLOPPY_SZ), 1: bytearray(FLOPPY_SZ)}
+        self.disk = {0: bytearray(FLOPPY_SZ), 1: bytearray(HD_SZ)}
         self.ib = z80.Z80InstrBuilder()
         self._last_out_char = None
         self._tbuf = []
@@ -124,7 +126,7 @@ class Sim:
             sys.stdout.write(ch)
             sys.stdout.flush()
             self._last_out_char = v
-        elif p == 10: f["drive"] = v & 1
+        elif p == 10: f["drive"] = 1 if v == 8 else 0     # 1 = drive I
         elif p == 11: f["track"] = v
         elif p == 12: f["sector"] = v
         elif p == 15: f["dmal"] = v
@@ -192,10 +194,10 @@ class Sim:
     def _dma(self, op):
         f = self.io["fdc"]
         drv = f["drive"] & 1
-        lin = f["track"] * SPT + (f["sector"] - 1)
+        lin = f["track"] * (HD_SPT if drv else SPT) + (f["sector"] - 1)
         off = lin * SECSZ
         dma = ((f["dmah"] & 0xFF) << 8) | (f["dmal"] & 0xFF)
-        if off < 0 or off + SECSZ > FLOPPY_SZ or dma + SECSZ > 0x10000:
+        if off < 0 or off + SECSZ > (HD_SZ if drv else FLOPPY_SZ) or dma + SECSZ > 0x10000:
             f["status"] = 1
             return
         img = self.disk[drv]
@@ -559,7 +561,7 @@ def cmd_reset(args):
     sim = Sim()
     # 実ディスクイメージをセッション用にコピー
     da = os.path.join(DISKS, "drivea.dsk")
-    db = os.path.join(DISKS, "driveb.dsk")
+    db = os.path.join(DISKS, "drivei.dsk")
     if os.path.exists(da):
         d = open(da, "rb").read()
         sim.disk[0][:len(d)] = d
@@ -734,7 +736,7 @@ def cmd_load(args):
     d = os.path.join(SNAP, name)
     if not os.path.isdir(d):
         sys.exit("no such snap: " + name)
-    for f in ("state.bin", "io.json", "drivea.img", "driveb.img"):
+    for f in ("state.bin", "io.json", "drivea.img", "drivei.img"):
         s = os.path.join(d, f)
         if os.path.exists(s):
             shutil.copy(s, os.path.join(STATE, f))

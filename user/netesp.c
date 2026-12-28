@@ -1,22 +1,22 @@
-/* user/netesp.c - z80board(実機)版のネットワーク中継デーモン。
+/* user/netesp.c - z80-tkboard(実機)版のネットワーク中継デーモン。
  *   `net &` でバックグラウンド起動する。**バイナリ名は z80pack と同じ
- *   net.bin**(user/Makefile が ARCH=z80board のときだけこちらをリンクする)
+ *   net.bin**(user/Makefile が ARCH=z80-tkboard のときだけこちらをリンクする)
  *   なので、netcli.h を使う既存コマンド(telnet / tzftp / atcli / ntpdate /
  *   nettest)は 1 行も変えずに実機でも動く。
  *
  *   z80pack 版(user/net.c)との違いは「相手の device」だけ:
  *     z80pack : port 50/51 = cpmsim の client socket #1(ATD ダイヤル拡張)
- *     z80board: ラッチ 0x80 の bit-bang UART(9600bps + CTS)ごしの ESP-WROOM-02
+ *     z80-tkboard: ラッチ 0x80 の bit-bang UART(9600bps + CTS)ごしの ESP-WROOM-02
  *               に純正 ESP-AT(AT+CIPSTART / AT+CIPSEND / +IPD)を話す
  *   共有リングバッファ(kmem.h の KW_NET*)の使い方は完全に同じ。
  *
- *   物理層は user/espuart.h(arch/z80board/espuart.s)。#62 で SPI(espspi.s +
+ *   物理層は user/espuart.h(arch/z80-tkboard/espuart.s)。#62 で SPI(espspi.s +
  *   ESP 側の自作ファーム)から UART(純正 ESP-AT そのまま)へ切り替えた。
  *   ESP-AT の文字列は python/at_modem.py(テストベッド)と同じものなので、
  *   z80boardsim の UART 模擬(ラッチ 0x80 の波形を T ステートで読む)経由で
  *   at_modem.py を相手にそのまま検証できる。
  *
- *   KW_NETCMD の拡張(z80board のみ): NETCMD_ATCMD
+ *   KW_NETCMD の拡張(z80-tkboard のみ): NETCMD_ATCMD
  *     TX リングに積んだバイト列を「AT コマンド 1 行」として ESP へ送り、
  *     応答を RX リングへ素通しする。AP 参加(AT+CWJAP)や IP 確認
  *     (AT+CIFSR)に使う。呼び出し側は user/wifi.c。
@@ -36,7 +36,7 @@
 #include "stdlib.h"
 #include "kmem.h"
 #if !defined(ARCH_Z80BOARD)
-#error "the ESP-WROOM-02 network is for z80board only (ARCH_Z80BOARD)"
+#error "the ESP-WROOM-02 network is for z80-tkboard only (ARCH_Z80BOARD)"
 #endif
 #include "espuart.h"
 
@@ -50,7 +50,7 @@ extern unsigned int getticks(void);
 /* ---- タイムアウトは「反復回数」と「tick」の両方で見る(expired 参照)----
  *   I_* = 反復回数 / T_* = tick。**両方**を超えたときだけ諦める
  *   (= 実質 max(反復, tick)。どちらかが速すぎても短くならない)。
- *   理由: z80board の TICKS は素直な 1/100 秒ではない。
+ *   理由: z80-tkboard の TICKS は素直な 1/100 秒ではない。
  *     ・GP5 のハードウェアタイマは実機で出ている(2026-09-21 TK 確認)が、
  *       周期は ≒977Hz/1953Hz 系で TICK_HZ=100 とは一致していない
  *       (memory: z80board-hw-io-map / src/kernel.h の TICK_HZ は暫定値)。

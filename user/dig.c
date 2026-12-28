@@ -5,6 +5,10 @@
  *
  *   使い方: dig name [name ...]
  */
+#if defined(__SDCC)
+#define DNS_DIG                 /* the Z80 ports: DNS over TCP */
+#include "dnscli.h"
+#else
 #include "stdio.h"
 #include "netcli.h"
 
@@ -32,3 +36,4 @@ int main(int argc, char **argv)
         }
         return rc;
 }
+#endif

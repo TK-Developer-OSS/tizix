@@ -16,7 +16,7 @@ It runs on the z80e emulator (KnightOS, MIT) through our small frontend `tools/t
 | Timer | `crt0.s` | The first timer, about 512Hz (port 4 speed, port 3 mask bit 1). `TICK_HZ=512`. |
 | Emulator frontend | `tools/tizsim.c`, `tools/z80e-tizix.patch` | Runs `rom.bin` on libz80e and connects the link assist to stdin / stdout. |
 
-The port shares the `ARCH_Z80BOARD` branches of `src/` (the same memory map and ring buffer as arch/z80board).
+The port shares the `ARCH_Z80BOARD` branches of `src/` (the same memory map and ring buffer as arch/z80-tkboard).
 
 Memory map:
 
@@ -41,7 +41,7 @@ Memory map:
 - **The console is the link port.**  z80e emulates the calculator's timer but not the link cable.  So the console is the
   link assist, the hardware the calculator uses to talk to a PC.
 - **The kernel runs from flash.**  The kernel is 32KB in flash pages 0-1, the same 32KB ROM + 32KB RAM layout as
-  arch/z80board.
+  arch/z80-tkboard.
 - **`_ti_xfer` must live in page 0.**  It maps a flash or RAM page onto bank A (0x4000) for a 512-byte copy.  Bank A
   holds the kernel's upper half, so the routine is below 0x4000 (crt0 is linked first).  It runs with interrupts off and
   restores the interrupt state on exit.

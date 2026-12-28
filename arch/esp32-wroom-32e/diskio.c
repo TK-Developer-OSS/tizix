@@ -166,7 +166,7 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count)
 }
 
 /* /dev/fda・/dev/fdb の生セクタ(src/dev.c の kdev_* が呼ぶ)。媒体は 1 つなので
- * drive は無視(z80board / m68k-mega と同じ)。op: 0=read 1=write。0=OK。 */
+ * drive は無視(z80-tkboard / m68k-mega と同じ)。op: 0=read 1=write。0=OK。 */
 unsigned char disk_raw_rw(unsigned char drive, unsigned char *buf,
                           unsigned sect, unsigned char op)
 {

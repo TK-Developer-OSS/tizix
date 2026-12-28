@@ -1,5 +1,5 @@
 #!/bin/sh
-# arch/common-z80/mkfatdisk.sh - tizix 用 FAT12 ディスクを作る / 更新する(z80pack・z80board 共通)
+# arch/common-z80/mkfatdisk.sh - tizix 用 FAT12 ディスクを作る / 更新する(z80-z80pack・z80-tkboard 共通)
 #
 #   直接は呼ばない。arch/<arch>/mkfatdisk.sh が寸法を環境変数に入れて呼ぶ
 #   (ボードごとに違うのは「どこに、どの大きさで、どんな形で置くか」だけ):
@@ -53,7 +53,7 @@ sync_bin_dir() {
 	# -D s: 名前衝突(既存ディレクトリ)時は無言でスキップ。
 	#   -D s が無いと mtools が /dev/tty から直接 y/n 確認を読みに行き、
 	#   このスクリプトの 2>/dev/null でプロンプト文字だけ消えて見えなくなり、
-	#   make 全体が理由不明のまま無限に固まる(z80board で発覚したハングの原因)。
+	#   make 全体が理由不明のまま無限に固まる(z80-tkboard で発覚したハングの原因)。
 	mmd -D s x:bin  2>/dev/null || true  # 旧レイアウトのディスクでも自己修復
 	mmd -D s x:root 2>/dev/null || true
 	mmd -D s x:etc  2>/dev/null || true  # /etc/rc (起動スクリプト)
@@ -61,6 +61,11 @@ sync_bin_dir() {
 	mmd -D s x:var/log 2>/dev/null || true
 	# *.ovl は関数単位オーバーレイ(#69、vi01.ovl 等)。本体が実行中に
 	#   /bin/<cmd>NN.ovl を読みに来るので、本体と同じ場所に置く。
+	# TZ_DROP: commands that the ARCH does not select (arch/packages.mk) -- off the build directory and an old image
+	for c in ${TZ_DROP:-}; do
+		rm -f "$USERBIN/$c.bin" "$USERBIN/$c"[0-9][0-9].ovl
+		mdel "x:bin/$c.bin" 2>/dev/null || true
+	done
 	for b in "$USERBIN"/*.bin "$USERBIN"/*.ovl; do
 		[ -f "$b" ] || continue
 		mcopy -o "$b" "x:bin/$(basename "$b")"

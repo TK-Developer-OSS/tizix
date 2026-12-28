@@ -44,7 +44,7 @@ Command slot layout: the image (header in the first 32 bytes, `_start` at +0x20,
 - **The Mega never drives data into SRAM at run time.**  It only answers /DTACK.  So the SD card cannot use DMA: the
   68000 moves every byte through `SD_DATA`, as with the UART.  The same `diskio.c` works on the board and in m68ksim.
 - **The Mega does not know FAT.**  It reads and writes raw sectors.  FatFs runs in the kernel, as on z80pack and
-  z80board.
+  z80-tkboard.
 - **A22 inverted is the SD card's CS.**  The card is selected only while the 68000 touches its space.  The CPU waits on
   /DTACK holding the address, so the Mega completes one whole transaction inside one bus cycle.  A22 needs a pull-down.
 - **Commands are position independent.**  They are compiled with `-mpcrel` and linked once at 0.  The loader does not

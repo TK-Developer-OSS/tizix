@@ -19,6 +19,7 @@
 
 #include "io.h"
 #include "kernel.h"
+#include "pipe.h"       /* kill_proc */
 #include "kmem.h"
 #include "builtin.h"
 #include "fatcmd.h"
@@ -31,9 +32,9 @@ extern int disk_is_sd(void);   /* arch/rpi-pico/diskio.c */
 #include "kexec.h"      /* kload_driver: DRIVER.BIN を block1 へ常駐ロード */
 
 /* 方針: ビルトインは OS の心臓部(ブート必須 + プロセス操作 = exit/ps/kill、
- * sh 直処理の cd/pwd)だけ。それ以外は外部コマンドにする(task.md #56)。
+ * sh 直処理の cd/pwd)だけ。それ以外は外部コマンドにする。
  * uptime / tree / df は外部コマンド化までビルトインを無効化(コードは残す)。
- * z80board の ROM 32KB 上限対策でもある。 */
+ * z80-tkboard の ROM 32KB 上限対策でもある。 */
 #define BUILTIN_UPTIME_TREE 0
 #define BUILTIN_DF          0          /* 実体 fat_df は fatcmd.c の FAT_DF */
 
@@ -63,7 +64,7 @@ static int cmd_tree(const char *arg)
 }
 #endif
 
-/* z80board の SD_DEBUG ビルドは ROM 容量を作るため ps/kill/df も落とす
+/* z80-tkboard の SD_DEBUG ビルドは ROM 容量を作るため ps/kill/df も落とす
  * (2026-09-19 実機ブリングアップ。溢れの根本対策は task.md #56)。 */
 #ifndef SD_DEBUG
 
@@ -154,19 +155,20 @@ static int cmd_kill(const char *arg)
         kprintf("bad block %u\n", (unsigned int)n);
         return BUILTIN_OK;
     }
-    if (PIDTBL[n] == 0) {
+    /* Only the first block of a process can be killed (the rows ps prints). 0xFB and above are not
+     * processes: PID_CONT (the rest of a multi-block process: killing it freed a block of sh, #371),
+     * PID_PIPEBUF, PID_DRIVER, PID_BAD. */
+    if (PIDTBL[n] == 0 || PIDTBL[n] >= PID_BAD) {
         kprintf("%u not running\n", (unsigned int)n);
         return BUILTIN_OK;
     }
 #if defined(PLAT_FLAT32)
-    if (PIDTBL[n] == PID_CONT) {   /* 複数スロットのプロセスの続き。先頭の番号で kill する(#113) */
-        kprintf("%u not running\n", (unsigned int)n);
-        return BUILTIN_OK;
-    }
     ((volatile unsigned char *)KW_EXITCODE)[n] = 130;   /* 止められた(#111) */
     proc_release(n);               /* 続きのスロット(PID_CONT)も解放する */
+#elif defined(ARCH_X86_IA16) || defined(ARCH_M6502_NES)
+    PIDTBL[n] = 0;                 /* one slot per process */
 #else
-    PIDTBL[n] = 0;                 /* 単一バイト store は atomic。di 不要 */
+    kill_proc(n);                  /* the PID_CONT blocks too (#265) */
 #endif
     kprintf("killed %u\n", (unsigned int)n);
     return BUILTIN_OK;

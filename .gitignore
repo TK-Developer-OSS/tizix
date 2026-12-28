@@ -5,6 +5,7 @@ CHANGES_vfs.md
 a.out
 cpmsim
 driveb.dsk
+drivei.dsk
 fatimg.raw
 user/Makefile.gas-hello
 user/gas-hello.obj
@@ -16,7 +17,7 @@ test/
 arch/m68k-mega/rocket68/
 arch/m68k-mega/m68ksim
 arch/m68k-mega/rom.h
-arch/z80board/z80boardsim
+arch/z80-tkboard/z80boardsim
 
 *.asm
 !mcu-low/**/*.asm
@@ -62,7 +63,7 @@ tzcc/prog.*
 /config.log
 /config.status
 /autom4te.cache/
-arch/z80pack/receive
+arch/z80-z80pack/receive
 # 実機向けの取り出し物(rom.h / SD イメージ)
 /out/
 # ビルド生成物は全部ここ: build/arch/<arch>/{obj,user}、回帰ログ build/regress/<YYYYMMDD>/

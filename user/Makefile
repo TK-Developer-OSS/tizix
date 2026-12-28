@@ -19,7 +19,7 @@ MAKEBIN := makebin
 PYTHON  := python3
 
 # ---- ARCH (ルート Makefile から ARCH=$(ARCH) で渡される。単体実行時は既定 z80pack) ----
-ARCH ?= z80pack
+ARCH ?= z80-z80pack
 
 # ---- 出力ディレクトリ ----
 OBJ := ../build/arch/$(ARCH)/user
@@ -57,9 +57,10 @@ CON_RX_KERNEL_ARCHS := z80-pc8801 msx z80-trs80 z80-zxspectrum z80-amstradcpc z8
                        z80-sharpmz z80-x1 z80-pc6001 z80-pcw z80-enterprise z80-samcoupe
 CFLAGS_CMD := -mz80 --reserve-regs-iy --sdcccall 0 $(OPTOFF) -S -I../src \
               $(if $(filter z80-pc8801,$(ARCH)),-DTROWS=19 -DNO_HISTORY) \
-              $(if $(filter msx z80-trs80 z80-zxspectrum z80-amstradcpc z80-sharpmz z80-x1 z80-pc6001 z80-pcw z80-enterprise z80-samcoupe,$(ARCH)),-DNO_HISTORY)
+              $(if $(filter msx z80-trs80 z80-zxspectrum z80-amstradcpc z80-sharpmz z80-x1 z80-pc6001 z80-pcw z80-enterprise z80-samcoupe,$(ARCH)),-DNO_HISTORY) \
+              $(if $(filter z80-z80pack z80-tkboard,$(ARCH)),-DSH_PIPE_FALLBACK)
 CFLAGS_DRV := -mz80 --reserve-regs-iy --sdcccall 0 $(OPTOFF) -S -I../src \
-              $(if $(filter z80board z80-ti84plus,$(ARCH)),-DARCH_Z80BOARD) \
+              $(if $(filter z80-tkboard z80-ti84plus,$(ARCH)),-DARCH_Z80BOARD) \
               $(if $(filter z80-pc8801,$(ARCH)),-DARCH_PC8801) \
               $(if $(filter $(CON_RX_KERNEL_ARCHS),$(ARCH)),-DCON_RX_KERNEL)
 LDBASE     := -b _CODE=0x0000
@@ -77,12 +78,12 @@ FIXED_SYMS := \
 # ---- commands ----
 #   coreutils(cat/cp/ls/echo/head/tail/wc/... 21 本)は #26 で tzcc ビルドへ移行。
 #   tizix トップ Makefile の `tzcc-cmds` が tzcc/ の tizixcmds を叩き、
-#   build/arch/z80pack/user/*.bin を直接吐く。ここは sh + 開発スクラッチ + DRIVER のみ。
+#   build/arch/z80-z80pack/user/*.bin を直接吐く。ここは sh + 開発スクラッチ + DRIVER のみ。
 CRT0     := crt0cmd
-#   wifi は z80board 専用(ESP-WROOM-02 へ AT コマンドを 1 行通すだけの小物。
+#   wifi は z80-tkboard 専用(ESP-WROOM-02 へ AT コマンドを 1 行通すだけの小物。
 #   cpmsim の port 50/51 には AT パーサが居ないので z80pack では意味が無い)。
 COMMANDS := hello a b date_dbg rx cp_dbg test1 t2 blk wak ptx prx sh telnet net nettest tzftp atcli ntpdate \
-            $(if $(filter z80board,$(ARCH)),wifi)
+            $(if $(filter z80-tkboard,$(ARCH)),wifi)
 BINS := $(addprefix $(OBJ)/,$(addsuffix .bin,$(COMMANDS)))
 
 # ---- コマンド側リンクライブラリ（driver 常駐に依存しない純粋関数）----
@@ -90,8 +91,8 @@ BINS := $(addprefix $(OBJ)/,$(addsuffix .bin,$(COMMANDS)))
 #   driver 実体 4KB 超過対策で drv_tbl[19..37] から分離。使うコマンドだけがリンクする。
 LIBRELS_test1 := $(OBJ)/string.rel $(OBJ)/stdlib.rel
 
-# driveb(FAT) 配置
-DRIVEB := ../arch/$(ARCH)/disks/driveb.dsk
+# drivei(FAT) 配置
+DRIVEB := ../arch/$(ARCH)/disks/drivei.dsk
 MTOOLSRC_DIR  := ../build/arch/$(ARCH)/obj
 MTOOLSRC_FILE := $(MTOOLSRC_DIR)/mtoolsrc
 
@@ -102,7 +103,14 @@ MTOOLSRC_FILE := $(MTOOLSRC_DIR)/mtoolsrc
 .DELETE_ON_ERROR:
 
 # ---- ターゲット ----
-all: test-iy $(BINS) $(OBJ)/driver.bin
+all: test-iy $(BINS) $(OBJ)/driver.bin dns-size
+
+# dig, host, nslookup: two blocks (8192) less 0x140 for the arguments, 780 for the stack and 60 to spare.  See dnscli.h.
+DNS_MAX := 7032
+DNSBINS := $(filter %/dig.bin %/host.bin %/nslookup.bin,$(BINS))
+.PHONY: dns-size
+dns-size: $(DNSBINS)
+	@$(PYTHON) -c 'import os,sys; b=[f for f in sys.argv[2:] if os.path.getsize(f)>int(sys.argv[1])]; sys.exit("no room for the stack (DNS_MAX): "+" ".join(b) if b else 0)' $(DNS_MAX) $(DNSBINS)
 
 # 生成物ディレクトリ(order-only 依存)
 $(OBJ):
@@ -116,7 +124,7 @@ reinstall:
 	$(MAKE) clean
 	$(MAKE) install
 
-# driveb.dsk が無ければ初期作成、存在すれば /bin 以下を mcopy -o で上書き転送。
+# drivei.dsk が無ければ初期作成、存在すれば /bin 以下を mcopy -o で上書き転送。
 # コマンド類は全部 x:bin/ 、DRIVER.BIN も x:bin/DRIVER.BIN(launch / kload_driver
 # はともに /bin から開く)。
 install: test-iy $(BINS) $(OBJ)/driver.bin
@@ -128,7 +136,7 @@ install: test-iy $(BINS) $(OBJ)/driver.bin
 		for f in $(BINS) $(OBJ)/driver.bin; do \
 			mcopy -o $$f x:bin/`basename $$f`; \
 		done; \
-		echo "=== driveb 内容 ==="; mdir x:; mdir x:bin'
+		echo "=== drivei 内容 ==="; mdir x:; mdir x:bin'
 	@echo "=== read-back verify (disk == source / Gate C) ==="
 	@MTOOLS_SKIP_CHECK=1 MTOOLSRC=$(MTOOLSRC_FILE) sh -c '\
 		rc=0; tmp=; \
@@ -254,16 +262,16 @@ $(OBJ)/telnet.ihx: $(OBJ)/$(CRT0).rel $(OBJ)/telnet.rel $(OBJ)/netcli.rel $(OBJ)
 
 # net: 中継デーモン。**arch で実体が違う**(バイナリ名は両方 net.bin):
 #   z80pack  … net.c    cpmsim の port 50/51(ATD dial-on-demand)を叩く
-#   z80board … netesp.c + arch/z80board/espuart.s(#62: SPI → bit-bang UART)
+#   z80-tkboard … netesp.c + arch/z80-tkboard/espuart.s(#62: SPI → bit-bang UART)
 #               ラッチ 0x80 の bit-bang UART(9600bps + CTS)で ESP-WROOM-02 の純正 ESP-AT を話す
 #   (memory: tzcc-no-preprocessor-branching / date.c と同じ「明示ターゲットで
 #    丸ごと差し替える」流儀。共有 user/*.c 側に #ifdef を増やさない。)
-ifeq ($(ARCH),z80board)
+ifeq ($(ARCH),z80-tkboard)
 NETOBJS := $(OBJ)/netesp.rel $(OBJ)/espuart.rel $(OBJ)/string.rel $(OBJ)/stdlib.rel
-# the ESP programs are for z80board only: they (and NETCMD_ATCMD in src/kmem.h) want ARCH_Z80BOARD
-$(OBJ)/netesp.rel $(OBJ)/wifi.rel: CFLAGS_CMD += -DARCH_Z80BOARD
+# the ESP programs are for z80-tkboard only: they (and NETCMD_ATCMD in src/kmem.h) want ARCH_Z80BOARD
+$(OBJ)/netesp.rel $(OBJ)/wifi.rel $(OBJ)/ifconfig.rel: CFLAGS_CMD += -DARCH_Z80BOARD
 
-# espuart.s は arch 固有なので arch/z80board/ に置く(手書き PIC。iy_reg は通さない)
+# espuart.s は arch 固有なので arch/z80-tkboard/ に置く(手書き PIC。iy_reg は通さない)
 $(OBJ)/espuart.rel: ../arch/$(ARCH)/espuart.s | $(OBJ)
 	$(SDAS) -o $@ $<
 else
@@ -273,12 +281,17 @@ endif
 $(OBJ)/net.ihx: $(OBJ)/$(CRT0).rel $(NETOBJS) Makefile
 	$(SDLD) -n -i $@ $(LDBASE) $(FIXED_SYMS) -m -w $(OBJ)/$(CRT0).rel $(NETOBJS)
 
-# wifi: ESP へ AT コマンドを 1 行通す(z80board 専用。COMMANDS も条件付き)
+# wifi: ESP へ AT コマンドを 1 行通す(z80-tkboard 専用。COMMANDS も条件付き)
 $(OBJ)/wifi.ihx: $(OBJ)/$(CRT0).rel $(OBJ)/wifi.rel $(OBJ)/string.rel Makefile
 	$(SDLD) -n -i $@ $(LDBASE) $(FIXED_SYMS) -m -w $(OBJ)/$(CRT0).rel $(OBJ)/wifi.rel $(OBJ)/string.rel
 
 # nettest: net.bin/netcli の実証用。受信側の既知バグ(DEVELOP.md 5.6)の
 # 再現手段としてしばらく残す。
+# DNS over TCP (user/dnscli.h)
+$(OBJ)/dig.rel $(OBJ)/host.rel $(OBJ)/nslookup.rel: dnscli.h
+$(OBJ)/dig.ihx $(OBJ)/host.ihx $(OBJ)/nslookup.ihx: $(OBJ)/%.ihx: $(OBJ)/$(CRT0).rel $(OBJ)/%.rel $(OBJ)/netcli.rel $(OBJ)/string.rel Makefile
+	$(SDLD) -n -i $@ $(LDBASE) $(FIXED_SYMS) -m -w $(OBJ)/$(CRT0).rel $(OBJ)/$*.rel $(OBJ)/netcli.rel $(OBJ)/string.rel
+
 $(OBJ)/nettest.ihx: $(OBJ)/$(CRT0).rel $(OBJ)/nettest.rel $(OBJ)/netcli.rel Makefile
 	$(SDLD) -n -i $@ $(LDBASE) $(FIXED_SYMS) -m -w $(OBJ)/$(CRT0).rel $(OBJ)/nettest.rel $(OBJ)/netcli.rel
 
@@ -305,6 +318,8 @@ $(OBJ)/%.ihx: $(OBJ)/$(CRT0).rel $(OBJ)/%.rel Makefile
 # ---- final binary ----
 $(OBJ)/%.bin: $(OBJ)/%.ihx
 	$(MAKEBIN) -p $< $@
+	@# one more 4KB block for the stack, declared in the header as tzcc/Makefile does (kexec_argv): less than 600 bytes left
+	@case "$*" in sha1sum) printf 'TZ\001' | dd of=$@ bs=1 seek=16 conv=notrunc 2>/dev/null;; esac
 
 # ---- test ----
 test-iy:

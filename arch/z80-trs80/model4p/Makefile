@@ -24,6 +24,10 @@ NSEC     = 254          # kernel image = 254 * 128B = 127 sectors of 256B, from 
 DISK   = disks/disk4p-0
 FATDSK = disks/fat.img
 
+# Packages on the disk (arch/packages.mk); left out: the newer CORE and NET commands
+PACKAGES    ?= MINIMAL CORE NET
+PKG_EXCLUDE ?= $(PKG_CORE_MORE) $(PKG_NET_MORE)
+
 include ../../common-sdcc.mk
 
 $(OBJDIR)/boot.rel: boot.s | $(OBJDIR)

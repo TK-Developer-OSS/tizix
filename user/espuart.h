@@ -1,5 +1,5 @@
 /* user/espuart.h - ESP-WROOM-02 を bit-bang UART(9600bps 8N1 + CTS)で繋ぐ物理層(#62)
- *   実体は arch/z80board/espuart.s(手書き PIC、net.bin にリンク)。
+ *   実体は arch/z80-tkboard/espuart.s(手書き PIC、net.bin にリンク)。
  *   ビット割り当て(SD と同じラッチ 0x80 に相乗り、2026-09-23 TK 設計・実配線済み):
  *     OUT bit0 = TX → ESP GPIO3(RXD) / bit1 = CTS → ESP GPIO13(0 = 送ってよい)
  *         bit4 = ~RST → ESP EXT_RSTB

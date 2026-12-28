@@ -1,7 +1,7 @@
 /* user/stdio.h - tizix ユーザーコード用 stdio
  *
  *   カーネルの呼び方が 2 通りあり、コンパイラで分かれる:
- *     SDCC(z80pack / z80board の sh・スクラッチ・DRIVER)
+ *     SDCC(z80-z80pack / z80-tkboard の sh・スクラッチ・DRIVER)
  *         … drv_tbl[] の関数ポインタを直接呼ぶマクロ
  *     それ以外(m68k-mega / esp32-wroom-32e の gcc)
  *         … syscall5() 経由の static 関数。番号はカーネル側のディスパッチャ

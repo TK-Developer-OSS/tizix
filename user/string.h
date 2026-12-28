@@ -37,6 +37,25 @@ void  *memset(void *s, int c, size_t n) __sdcccall(0);
 void  *memcpy(void *dest, const void *src, size_t n) __sdcccall(0);
 int    memcmp(const void *s1, const void *s2, size_t n) __sdcccall(0);
 
-#endif /* __SDCC */
+#elif defined(__GNUC__) && !defined(PLAT_IA16) && !defined(__ia16__)
+
+/* the ones that stdio.h does not have */
+static inline __attribute__((unused)) char *strrchr(const char *s, int c)
+{
+    const char *r = 0;
+    do { if (*s == (char)c) r = s; } while (*s++);
+    return (char *)r;
+}
+
+static inline __attribute__((unused)) void *memmove(void *dest, const void *src, unsigned long n)
+{
+    char *d = (char *)dest;
+    const char *s = (const char *)src;
+    if (d <= s) while (n--) *d++ = *s++;
+    else while (n--) d[n] = s[n];
+    return dest;
+}
+
+#endif
 
 #endif

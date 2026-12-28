@@ -6,7 +6,7 @@
  *   生 tick を TICK_HZ(100)で秒に畳む。旧ビルトインの uptime_sec() と同じ
  *   計算で、tick は 16bit なので **655 秒で一周する**(旧ビルトインと同じ制約。
  *   長時間の稼働時間は date の Unix 秒の差で見る)。
- *   z80board の TICK_HZ は未較正(src/kernel.h。#59 の TK 判断で後回し)。
+ *   z80-tkboard の TICK_HZ は未較正(src/kernel.h。#59 の TK 判断で後回し)。
  *
  *   掟(tzcc): 除算を書かない(引き算のループで畳む)/ printf 不使用。
  */

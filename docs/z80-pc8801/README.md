@@ -10,7 +10,7 @@ The regression list (`tools/pc88_tests.txt`) passes 23/23.  It has never run on 
 | --- | --- | --- |
 | Disks | `make ARCH=z80-pc8801` → `disks/drivea.d88`, `disks/driveb.d88` | Drive A: the IPL, then the kernel.  Drive B: the FAT12 volume.  `make_d88.py` wraps the raw images as 2D D88 files (40 cylinders x 2 sides x 16 sectors x 256B = 320KB). |
 | IPL | `ipl.s` | Track 0 sector 1 (256B).  The ROM loads it to 0xC000.  It prints `TIZIX IPL`, has the sub CPU read 127 sectors of kernel to 0x0100, switches to 64KB RAM mode (`OUT 0x31`, 0x1A) and jumps to 0x0100. |
-| Kernel start | `crt0.s` | The `z80pack` start-up: the jump at 0x0100, the stack at 0x9000, the low vectors written at run time.  Block 7 (0xF000 and up) is left alone (`MEMCHK_TOP_H = 0xF0`). |
+| Kernel start | `crt0.s` | The `z80-z80pack` start-up: the jump at 0x0100, the stack at 0x9000, the low vectors written at run time.  Block 7 (0xF000 and up) is left alone (`MEMCHK_TOP_H = 0xF0`). |
 | Console | `console.c` | Writes characters into text VRAM at 0xF3C8 (120B a row: 80 characters, 40 attribute bytes).  Minimal ANSI: `ESC [ 2 J`, `ESC [ H`, `ESC [ K`, `ESC [ row ; col H`.  The blinking cursor follows through the uPD3301 CRTC. |
 | Keyboard | `console.c` | The key matrix at ports 0x00-0x0A, scanned from the VRTC interrupt, edge detected, into a 32-character queue. |
 | Disk | `diskio.c` | Commands to the sub CPU (the FDD side Z80) through the 8255 at ports 0xFC-0xFF.  A FatFs sector (512B) is two 256B sectors, always on one track, so one command.  FAT is on drive B (sub CPU drive 1). |

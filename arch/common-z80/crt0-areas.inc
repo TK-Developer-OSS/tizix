@@ -1,5 +1,5 @@
 ;===================================================================
-; arch/common-z80/crt0-areas.inc - エリアの並び順と gsinit(z80pack / z80board 共通)
+; arch/common-z80/crt0-areas.inc - エリアの並び順と gsinit(z80-z80pack / z80-tkboard 共通)
 ;
 ;   arch/<arch>/crt0.s の末尾で .include する。リンカはここに出てきた順に
 ;   エリアを並べる(コード系 → データ系)。gsinit は初期値つき static の

@@ -61,7 +61,11 @@ all: $(OBJ)/flash.bin
 # ネットワークのコマンド(#109)。共有 user/ の telnet・nettest は z80 と同じソースで、
 # user/netcli.h の gcc 側がカーネルの TCP(net/knet.c)を呼ぶ。WiFi 無しのビルドでも
 # 載せる(繋がらないと言って終わるだけ)。ネットを持たない m68k-mega には載せない。
-ARCH_UCMDS = telnet nettest ifconfig netstat ping dig curl arp nc bigbss mcpd
+ARCH_UCMDS = bigbss $(if $(filter NET,$(PACKAGES)),mcpd)
+
+# Packages on the disk (arch/packages.mk): MINIMAL CORE NET.  PKG_EXCLUDE: commands to leave out.
+PACKAGES    ?= MINIMAL CORE NET
+PKG_EXCLUDE ?=
 
 # 周辺機器のコマンド(#112)。名前は esp32-gpio のように接頭辞付きで、/bin/esp32-gpio.bin に置く
 # (gcc 系は長いファイル名が使える。#114。以前は 8.3 のため /bin/esp32/gpio.bin と「-」の読み替え)。

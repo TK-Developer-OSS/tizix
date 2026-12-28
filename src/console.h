@@ -8,7 +8,7 @@
  *  直接叩く。tizix 内の唯一の物理層真実であり、ボード差分の隔離点でもある。
  *    z80pack   : cpmsim の port 0(status) / 1(data)
  *    x86-ia16 / m68k-mega / esp32-wroom-32e : それぞれの UART
- *    z80board  : 送信は FT245 の port 0x01 へ OUT、受信は crt0.s の ISR が
+ *    z80-tkboard  : 送信は FT245 の port 0x01 へ OUT、受信は crt0.s の ISR が
  *                埋めるリング(KW_RXBUF)から取る
  *
  *  層1 は「生 1 バイトの入出力」だけを行う。変換は一切しない:

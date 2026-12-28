@@ -28,7 +28,7 @@ BLK ST CMD ARGS
 
 It started with a homebrew Z80 board. Moved by the romance of [FUZIX](https://github.com/EtchedPixels/FUZIX), I was wire-wrapping one together from what little information I could find: a Toshiba Z80 at 8MHz, a 32KB EEPROM in a ZIF socket, 32KB of SRAM, an FT245 USB serial module and an SD card on a second board.
 
-<img src="arch/z80board/board.jpg" width="800" height="388" alt="The homebrew Z80 board, wire-wrapped: the Z80, the 32KB EEPROM in a ZIF socket, the SRAM on an adapter and the FT245 module, with the SD card board beside it">
+<img src="arch/z80-tkboard/board.jpg" width="800" height="388" alt="The homebrew Z80 board, wire-wrapped: the Z80, the 32KB EEPROM in a ZIF socket, the SRAM on an adapter and the FT245 module, with the SD card board beside it">
 
 I had already written the first boot loader (stage 1 and stage 1.5) and the SD card reader by hand, with [FatFs](http://elm-chan.org/fsw/ff/) on top for the file system, and the board was ready for a real system. Then, just as it came time to make the ROM, I found that FUZIX would not fit. It is made for machines with far more than 64KB of RAM and bank switching (z80pack's cpmsim gives it 512KB), and my board had 32KB of ROM and 32KB of RAM. I had built the whole board without reading the docs properly. Entirely my own fault. That hit hard.
 
@@ -36,7 +36,7 @@ So I started thinking about how to do it in 32KB, and that turned into "I'll bui
 
 The need was right there.
 
-That board is `z80board` in the table below, and it is still on my desk. The board that was too small for FUZIX now boots a preemptive multitasking UNIX of its own from that 32KB ROM: a shell with pipes, jobs in the background, and `vi` editing files on the SD card, all in 32KB of RAM. Everything else here, the other CPUs and machines, our own C compiler, the AI-driven workflow, grew out of that one board.
+That board is `z80-tkboard` in the table below, and it is still on my desk. The board that was too small for FUZIX now boots a preemptive multitasking UNIX of its own from that 32KB ROM: a shell with pipes, jobs in the background, and `vi` editing files on the SD card, all in 32KB of RAM. Everything else here, the other CPUs and machines, our own C compiler, the AI-driven workflow, grew out of that one board.
 
 ## What it does
 
@@ -45,14 +45,15 @@ That board is `z80board` in the table below, and it is still on my desk. The boa
 - **Files.** FAT (via FatFs) with a small VFS on top, plus a `/dev` with `null`, `fda` and `fdb`. You can read and write the raw disks with `dd`.
 - **Commands.** Everything lives in `/bin`: `ls cat cp mv rm mkdir rmdir touch echo head tail wc grep sed uniq tee du dd date sleep vi rx telnet tzftp ntpdate rsyslog` and more. `vi` squeezes into three 4KB blocks thanks to overlays. `rx` pulls files in over XMODEM — handy for updating a board's SD card without pulling it out.
 - **Networking** (z80pack). Start the `net &` daemon and `telnet` / `tzftp` can talk to TCP hosts through the simulator's socket extension.
+- **Command packages.** `arch/packages.mk` sorts the commands into `MINIMAL`, `CORE` (what GNU coreutils has) and `NET` (net-tools, bind-utils and the network clients), and each machine's Makefile picks what fits on its disk. See [docs/packages.md](docs/packages.md).
 - **ESP32** (`esp32-wroom-32e`, `esp32-s3`). A single ESP32 runs the same kernel and commands off its own flash: built-in WiFi (DHCP, TCP, TLS, NTP), an MCP server (`mcpd`, so an AI client such as Claude Code can drive the board; see [docs/esp32-wroom-32e/mcp.md](docs/esp32-wroom-32e/mcp.md)), pins under `/dev/gpio/N` as on the Pico and the mcu/ ports (`echo 1 > /dev/gpio/4`, `ls /dev/gpio`), the board's RGB LED as `/dev/rgb` (`echo 0 255 0 > /dev/rgb`; a WS2812 needs sub-microsecond pulses, so the `esp32d` helper daemon makes them behind the node; see [docs/esp32-wroom-32e/dev-rgb.md](docs/esp32-wroom-32e/dev-rgb.md)), and, for now, commands for the other peripherals (I2C, SPI, ADC, PWM) through `esp32d`. Both chips have two cores: `tzsh -b FILE` keeps a shell script running on the second core, apart from the shell's own `&` jobs. The example scripts are in `/root/tzsh`; `tzsh /root/tzsh/rgb.sh cyan` drives `/dev/rgb` from a script.
 
 ## Where it runs
 
 | ARCH | Target | Status |
 |---|---|---|
-| [`z80pack`](docs/z80pack/README.md) | z80pack's cpmsim (Z80, 64KB, floppy) | The default. The regression suite runs here |
-| [`z80board`](docs/z80board/README.md) | A homebrew Z80 board (32KB ROM + SD card, FT245 USB serial) | Works on the real board. The regression suite also runs on the z80boardsim simulator |
+| [`z80-z80pack`](docs/z80-z80pack/README.md) | z80pack's cpmsim (Z80, 64KB, a 4MB disk image) | The default. The regression suite runs here |
+| [`z80-tkboard`](docs/z80-tkboard/README.md) | A homebrew Z80 board (32KB ROM + SD card, FT245 USB serial) | Works on the real board. The regression suite also runs on the z80boardsim simulator |
 | [`z80-pc8801`](docs/z80-pc8801/README.md) | NEC PC-8801 (Z80, 5.25" floppy, text VRAM console) on the M88 emulator | Boots to the shell with the FAT disk, `vi` and the usual commands. Pipes are stubbed out for now (the kernel code area is tight). Not tried on real hardware. The regression suite (23 tests) runs on M88 under Wine |
 | [`m68k-mega`](docs/m68k-mega/README.md) | A bare MC68000 with an Arduino Mega2560 driving its bus (1MB SRAM, SD card) | Works on the real board (shell, pipes, background jobs, XMODEM). Simulator: m68ksim |
 | [`m68k-x68000`](docs/m68k-x68000/README.md) | Sharp X68000 (MC68000, 1MB RAM minimum, 2HD floppy) on XM6G with a real IPL-ROM | Boots from a 2HD floppy image to the shell: FAT12 read/write, `vi`, pipes, background jobs and `kill`. Console and disk go through the ROM's IOCS, so no X68000 hardware is programmed directly. Not tried on real hardware yet. The regression suite (27 tests) runs on XM6G under Wine and reads the console from the emulator's memory |
@@ -136,7 +137,7 @@ Once you're in as `tizix`, one command boots tizix:
 | Command | What boots | To quit |
 |---|---|---|
 | `tizix` | z80pack (cpmsim, Z80) | Ctrl+\ |
-| `tizix z80board` | the homebrew Z80 board (z80boardsim) | Ctrl+\ |
+| `tizix z80-tkboard` | the homebrew Z80 board (z80boardsim) | Ctrl+\ |
 | `tizix m68k` | m68k-mega (m68ksim, 68000) | Ctrl+] |
 | `tizix reset` | nothing — it puts the disk images back the way they shipped | — |
 
@@ -170,8 +171,8 @@ We develop on Ubuntu 24.04 (the commands below assume it too).
 
 | ARCH | To build | To run / test in a simulator | To use real hardware |
 |---|---|---|---|
-| `z80pack` | SDCC 4.5.0 (`sdcc`, `sdasz80`, `sdldz80`, `sdar`, `makebin`); tzcc gets built from `tzcc/` | `cpmsim` and `receive` from the z80pack fork | — |
-| `z80board` | SDCC 4.5.0 (same as above) | `z80boardsim` from the z80pack fork | a ROM writer (32KB kernel ROM), `dd` for the SD card image |
+| `z80-z80pack` | SDCC 4.5.0 (`sdcc`, `sdasz80`, `sdldz80`, `sdar`, `makebin`); tzcc gets built from `tzcc/` | `cpmsim` and `receive` from the z80pack fork | — |
+| `z80-tkboard` | SDCC 4.5.0 (same as above) | `z80boardsim` from the z80pack fork | a ROM writer (32KB kernel ROM), `dd` for the SD card image |
 | `z80-pc8801` | SDCC 4.5.0 (same as above) | [M88](http://retropc.net/cisc/m88/) (a Windows PC-8801 emulator) under Wine + Xvfb, driven by `arch/z80-pc8801/tools/winerun.py`. The emulator and the PC-8801 ROM images aren't in this repo | — (not tried) |
 | `msx` | SDCC 4.5.0 (same as above) | [openMSX](https://openmsx.org/) with the C-BIOS ROMs (`make ARCH=msx run`; the machine file and a stand-in disk ROM are built from `arch/msx/emu/`, no commercial ROM is needed) | a 2DD floppy drive (or a floppy emulator) for `disks/tizix.dsk` — not tried |
 | `z80-trs80` | SDCC 4.5.0 (same as above) | [xtrs](http://www.tim-mann.org/xtrs.html) 4.9d (`make ARCH=z80-trs80 run`; it has the free Model 4P boot ROM built in, no commercial ROM is needed) | a Model 4P with a floppy drive (or a floppy emulator) for `disks/disk4p-0` — not tried |
@@ -189,7 +190,7 @@ We develop on Ubuntu 24.04 (the commands below assume it too).
 
 Two things you'll have to get yourself — they're not in this repo:
 
-- **The z80pack fork**: `cpmsim`, `z80boardsim` and `receive` are built from a tizix-flavored z80pack 1.37. Drop them into `arch/z80pack/` and `arch/z80board/` (`make sims` does it for you if you ran configure with `--with-z80pack`). Note that `cpmsim` needs `receive` next to it or on your PATH.
+- **The z80pack fork**: `cpmsim`, `z80boardsim` and `receive` are built from a tizix-flavored z80pack 1.37. Drop them into `arch/z80-z80pack/` and `arch/z80-tkboard/` (`make sims` does it for you if you ran configure with `--with-z80pack`). Note that `cpmsim` needs `receive` next to it or on your PATH.
 - **[rocket68](https://github.com/habedi/rocket68)** (MIT): the 68000 CPU core inside m68ksim. Put it in `arch/m68k-mega/rocket68/`.
 
 `./configure` checks all of this and tells you everything that's missing in one go. It only writes `config.mk` (where your tools are) and never touches the Makefiles. If you're working from a git checkout, run `autoconf` first to create `configure`.
@@ -201,8 +202,8 @@ make sims                             # build cpmsim / z80boardsim from the z80p
 ```
 
 ```sh
-make                      # ARCH=z80pack (default): kernel, commands and the FAT disk image
-make ARCH=z80board        # the z80board ROM image
+make                      # ARCH=z80-z80pack (default): kernel, commands and the FAT disk image
+make ARCH=z80-tkboard        # the z80-tkboard ROM image
 make ARCH=m68k-mega       # m68k-mega: kernel, m68ksim and the disk image
 make ARCH=rpi-pico        # rpi-pico: kernel.uf2 (copied to the top of the tree) and arch/rpi-pico/sdcard.img
 make -C arch/x86-i386-unreal -f Makefile.tz OBJ=obj/tz IMG=disk/floppy_tz.img   # x86-i386-unreal: tzcc kernel + commands
@@ -218,7 +219,7 @@ How we set each target up. The table above says *what* is needed; this is *how*.
 sudo apt install build-essential python3 mtools dosfstools
 ```
 
-**`z80pack`, `z80board`, `z80-pc8801`: SDCC 4.5.0**
+**`z80-z80pack`, `z80-tkboard`, `z80-pc8801`: SDCC 4.5.0**
 
 Use the official binary release, not the distro package. Ubuntu's `sdcc` is 4.2.0, whose assembler doesn't understand `.ifdef`, and the build breaks.
 
@@ -307,8 +308,8 @@ Paths are from the top of the tree, after `make ARCH=<arch>`. `build/` and the i
 
 | ARCH | What you write | Where it is | How it goes onto the board |
 |---|---|---|---|
-| `z80board` | kernel ROM (32KB) | `arch/z80board/boot.rom` | a ROM writer, into the board's ROM |
-| | SD card image (4MB) | `arch/z80board/sdcard.img` | `dd` to the whole SD device (Rufus "DD image" on Windows); `make ARCH=z80board flash` prints the same steps |
+| `z80-tkboard` | kernel ROM (32KB) | `arch/z80-tkboard/boot.rom` | a ROM writer, into the board's ROM |
+| | SD card image (4MB) | `arch/z80-tkboard/sdcard.img` | `dd` to the whole SD device (Rufus "DD image" on Windows); `make ARCH=z80-tkboard flash` prints the same steps |
 | `m68k-mega` | kernel, as a C array for the Arduino sketch | `arch/m68k-mega/rom.h`, copied into `arch/m68k-mega/arduino/MEGA2560_68000_DTACK_TEST/` | build and upload that sketch to the Mega2560 (the kernel lives in the sketch, not on the card) |
 | | SD card image (32MB, optional) | `build/arch/m68k-mega/obj/disk.img` | `dd` to the SD device |
 | `m68k-x68000` | 2HD floppy image (1,261,568 bytes, FAT12, 1024-byte sectors) | `build/arch/m68k-x68000/obj/disk.xdf` | open it in XM6G's FDD0, or write it to a real 2HD disk (the boot sector is a normal X68000 one, so any tool that writes `.xdf` images will do) |
@@ -329,7 +330,7 @@ There's a Dockerfile in `docker/` (Ubuntu 24.04) with the whole toolchain baked 
 #### build all three targets and run the regression suite
 ```sh
 docker run --rm -v "$PWD":/tizix tizix
-docker run --rm -v "$PWD":/tizix tizix make ARCH=z80board
+docker run --rm -v "$PWD":/tizix tizix make ARCH=z80-tkboard
 docker run --rm -it -v "$PWD":/tizix tizix make run # boot z80pack and play with it
 ```
 
@@ -340,7 +341,7 @@ Anything that touches real hardware (dd'ing an SD card, burning ROMs, flashing t
 
 ```sh
 make run                          # z80pack: boot in cpmsim
-make ARCH=z80board run            # z80board: boot in z80boardsim
+make ARCH=z80-tkboard run            # z80-tkboard: boot in z80boardsim
 (cd arch/z80-pc8801/tools && python3 -u winerun.py boot)   # z80-pc8801: boot in M88 under Wine + Xvfb (after make ARCH=z80-pc8801; see Testing)
 make ARCH=msx run                 # msx: boot in openMSX (after make ARCH=msx)
 make ARCH=z80-trs80 run          # z80-trs80: boot in xtrs (DEVICE=model4p is the default; the shell is on this terminal, Ctrl+] quits)
@@ -361,10 +362,10 @@ Without an SD card the root is a FAT image inside the firmware (`/bin`, `/etc`, 
 
 ```sh
 sh python/run_regress.sh          # the regression suite: pty tests on z80pack (cpmsim), guards, tzcc runtime tests,
-                                  #   then the z80board (z80boardsim), m68k-mega (m68ksim) and esp32-wroom-32e (QEMU) sections
+                                  #   then the z80-tkboard (z80boardsim), m68k-mega (m68ksim) and esp32-wroom-32e (QEMU) sections
                                   #   (REGRESS_SKIP_ESP32=1 skips the ESP32 one)
 sh python/run_regress.sh --clean  # start over with a fresh disk image
-TIZIX_ARCH=z80board python3 python/test_args.py   # most tests run on z80board too
+TIZIX_ARCH=z80-tkboard python3 python/test_args.py   # most tests run on z80-tkboard too
 python3 python/test_args.py m68k-mega             # cross-target tests take the target as an argument
 ```
 
@@ -413,7 +414,7 @@ Each prints `ok` / `FAIL` lines and `0 failure(s)` at the end. A new bytecode in
 | `arch/rpi-pico/` | Raspberry Pi Pico W port. The kernel is built with CMake against the Pico SDK (`CMakeLists.txt`); the Makefile drives that and builds the commands and the SD card image |
 | `user/` | Source for the commands, `sh` included |
 | `tzcc/` | tzcc, our C compiler for the Z80 (it also has an x86-64 backend, used only to test itself with `make x86test`) |
-| `python/` | Tests and debugging tools (`tz80.py` is a single-step Z80 debugger: [docs/z80pack/tz80.md](docs/z80pack/tz80.md)) |
+| `python/` | Tests and debugging tools (`tz80.py` is a single-step Z80 debugger: [docs/z80-z80pack/tz80.md](docs/z80-z80pack/tz80.md)) |
 | `docs/` | One page per ARCH: structure, implementation notes, how to run it, open issues ([index](docs/README.md)) |
 | `docker/` | The Dockerfile and helper scripts |
 
@@ -438,7 +439,7 @@ Each prints `ok` / `FAIL` lines and `0 failure(s)` at the end. A new bytecode in
 tizix stands on the shoulders of others. Big thanks to:
 
 - **[FatFs](https://elm-chan.org/fsw/ff/)** by ChaN — the FAT file system module tizix uses (`src/ff*`).
-- **[z80pack](https://github.com/udo-munk/z80pack)** by Udo Munk — the Z80 simulator (cpmsim) our z80pack / z80board simulators are forked from.
+- **[z80pack](https://github.com/udo-munk/z80pack)** by Udo Munk — the Z80 simulator (cpmsim) our z80-z80pack / z80-tkboard simulators are forked from.
 - **[rocket68](https://github.com/habedi/rocket68)** by Hassan Abedi — the MC68000 CPU core inside m68ksim.
 - **[M88](http://retropc.net/cisc/m88/)** by cisc — the PC-8801 emulator the `z80-pc8801` port is developed and tested on.
 - **j80** (PC-8000 series emulator) by Shigekazu HIRAO (HAL8999) — we used it for our PC-8001 experiments (a ROM boot loader, the PC-8012-02 RAM board).

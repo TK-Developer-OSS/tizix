@@ -10,7 +10,7 @@ proc = subprocess.Popen(
     stdin=slave,
     stdout=slave,
     stderr=slave,
-    cwd=os.path.expanduser('~/z80pack/tizix/arch/z80pack'),
+    cwd=os.path.expanduser('~/z80pack/tizix/arch/z80-z80pack'),
     close_fds=True
 )
 os.close(slave)

@@ -1,6 +1,6 @@
 #===================================================================
 # arch/common-sdcc.mk -- z80 (sdcc) 系アーキ共通ビルドロジック
-#   z80pack / z80board の各 arch/<ARCH>/Makefile から include される。
+#   z80-z80pack / z80-tkboard の各 arch/<ARCH>/Makefile から include される。
 #   include 元(呼び出し側)が先に以下を定義しておくこと:
 #     ARCH        アーキ名(自分のディレクトリ名と一致させる)
 #     ROOTDIR     tizix リポジトリルートへの絶対パス
@@ -20,6 +20,20 @@ AR     = sdar
 MZ80   = -mz80
 
 .DEFAULT_GOAL := all
+
+# ---- packages: which commands are built and put on the disk (PACKAGES / PKG_EXCLUDE of the including Makefile) ----
+include $(ROOTDIR)/arch/packages.mk
+PKG_Z80   := $(filter-out $(PKG_NOT_Z80) $(if $(filter z80-tkboard,$(ARCH)),,wifi),$(PKG_SEL))
+PKG_USER  := $(filter $(PKG_SDCC),$(PKG_Z80))
+PKG_TZ    := $(filter-out $(PKG_SDCC) vi xblk ovlmain ovlsub base64 cut fold,$(PKG_Z80))
+# Commands that tzcc builds in a special way.  base64, cut and fold: one more block, because less than 600 bytes would be left
+# for the stack.
+PKG_TZARGS = TIZIX_CMDS="$(PKG_TZ)" TIZIX_OVLCMDS="$(if $(filter vi,$(PKG_Z80)),vi:1)" \
+             TIZIX_XCMDS="$(addsuffix :1,$(filter xblk base64 cut fold,$(PKG_Z80)))" \
+             TIZIX_VCMDS="$(if $(filter ovlmain,$(PKG_Z80)),ovlmain:0x15E8)" \
+             TIZIX_OVLS="$(if $(filter ovlsub,$(PKG_Z80)),ovlsub:0x1600)"
+# not selected: taken off the build directory and an existing disk image (mkfatdisk.sh copies every .bin it finds)
+export TZ_DROP := $(filter-out $(PKG_Z80),$(PKG_ALL))
 
 # --max-allocs-per-node: SDCC のレジスタ割付探索を深くする。
 #   意味論は不変。コードサイズが数%縮むことが多い代わりに
@@ -60,7 +74,7 @@ $(OBJDIR)/%.rel: %.s | $(OBJDIR)
 
 # crt0.s は ../common-z80/ の断片(宣言と定数 / RAM とスケジューラ表の初期化 /
 # スケジューラ本体と _kexit / エリア順と gsinit)を .include する。z80pack と
-# z80board で同じだった部分を 1 か所に寄せたもの。sdasz80 は -D を持たないが
+# z80-tkboard で同じだった部分を 1 か所に寄せたもの。sdasz80 は -D を持たないが
 # .include と .if / .ifdef は使える(下の sdcc -MM のような依存の自動生成は無いので、
 # ここで明示する)。
 $(OBJDIR)/crt0.rel: $(wildcard ../common-z80/*.inc)
@@ -72,7 +86,7 @@ $(OBJDIR)/ivthelpers.rel: $(SRCDIR)/ivthelpers.c | $(OBJDIR)
 #   以前は下のような手書きの依存を並べていたが、漏れがあった
 #   (dev.rel / ff.rel / ivthelpers.rel / builtin.rel が kmem.h を知らず、
 #   KYIELD / IRQ_ON を変えても再コンパイルされずに古いマクロのまま ROM に
-#   入った ── z80board 実機ブリングアップで実害)。
+#   入った ── z80-tkboard 実機ブリングアップで実害)。
 #   .c ごとに $(OBJDIR)/<name>.d を作り、`<rel> <d>: <c> <全ヘッダ>` を持たせる。
 #   .d 自身もヘッダに依存させるので、#include を増やせば次回に追従する。
 #   アセンブラ(.s)は対象外(crt0.s の .include だけは上で手書きしている)。
@@ -107,7 +121,7 @@ size: $(OBJDIR)/kernel.ihx
 $(FATDSK): user-bins
 	sh mkfatdisk.sh
 
-# cleandisk: driveb.dsk を捨てて mkfs から作り直す(通常の make は /bin を
+# cleandisk: drivei.dsk を捨てて mkfs から作り直す(通常の make は /bin を
 #   上書きするだけで永続。テストが溜めた /root の中身ごと消したいとき用)。
 cleandisk:
 	rm -f $(FATDSK)
@@ -125,17 +139,17 @@ TZCC_DIR ?= $(ROOTDIR)/tzcc
 tzcc-cmds:
 	@test -d $(TZCC_DIR) || { echo "TZCC_DIR=$(TZCC_DIR) が無い。git clone 先を TZCC_DIR= で指定"; exit 1; }
 	$(MAKE) -C $(TZCC_DIR) tizixcmds TIZIX_ROOT=$(ROOTDIR) \
-		TIZIX_USERBIN=$(ROOTDIR)/build/arch/$(ARCH)/user TIZIX_DRIVEB=$(CURDIR)/$(FATDSK) TZDEFS="$(TZDEFS)"
+		TIZIX_USERBIN=$(ROOTDIR)/build/arch/$(ARCH)/user TIZIX_DRIVEB=$(CURDIR)/$(FATDSK) TZDEFS="$(TZDEFS)" $(PKG_TZARGS)
 
 # user/ の sh・スクラッチ・DRIVER.BIN を先に、その後 coreutils を tzcc で
 # 上書き生成(user clean が build/arch/$(ARCH)/user を消すため順序が重要)。
 # user/Makefile 自体も ARCH= を受けて出力先を build/arch/$(ARCH)/user へ向ける。
 user-bins: $(OBJDIR)/kernel.ihx
-	$(MAKE) -C $(USERDIR) ARCH=$(ARCH)
+	$(MAKE) -C $(USERDIR) ARCH=$(ARCH) COMMANDS="$(PKG_USER)"
 	$(MAKE) tzcc-cmds
 
 user: $(OBJDIR)/kernel.ihx
-	$(MAKE) -C $(USERDIR) ARCH=$(ARCH) clean all
+	$(MAKE) -C $(USERDIR) ARCH=$(ARCH) COMMANDS="$(PKG_USER)" clean all
 	$(MAKE) tzcc-cmds
 
 clean:

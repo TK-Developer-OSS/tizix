@@ -46,6 +46,10 @@ int main(int argc, char **argv)
     NB(KW_NETTXH) = 0; NB(KW_NETTXT) = 0;
 
     for (;;) {
+        /* Idle: read what is left of the last connection.  cpmsim notices that the peer closed only when the end is read. */
+        if (NB(KW_NETSTATE) == NETSTATE_IDLE && (NETSTAT & 0x01))
+            h = NETDATA;
+
         /* --- connect 要求の処理 --- */
         if (NB(KW_NETSTATE) == NETSTATE_IDLE && NB(KW_NETCMD) == NETCMD_CONNECT) {
             unsigned char i;
@@ -77,9 +81,7 @@ int main(int argc, char **argv)
                 if (nh != t) {
                     NB(KW_NETRXBUF + h) = (unsigned char)NETDATA;
                     NB(KW_NETRXH) = nh;
-                } else {
-                    (void)NETDATA;              /* 満杯: 読み捨てる */
-                }
+                }                       /* full: leave the byte in the socket (it used to be thrown away) */
             }
 
             t = NB(KW_NETTXT);
@@ -91,6 +93,7 @@ int main(int argc, char **argv)
             }
 
             if (NB(KW_NETCMD) == NETCMD_CLOSE) {
+                NETSTAT = 0;            /* cpmsim: hang up (older ones ignore it; then the line stays up until the peer closes) */
                 NB(KW_NETSTATE) = NETSTATE_IDLE;
                 NB(KW_NETCMD) = NETCMD_NONE;
             }

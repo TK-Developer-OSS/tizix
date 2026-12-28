@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_esp_net.py - #62 z80board(ESP-WROOM-02 / SPI bit-bang)の WiFi 経路を
+"""test_esp_net.py - #62 z80-tkboard(ESP-WROOM-02 / SPI bit-bang)の WiFi 経路を
 z80boardsim 上で通しで検証する。
 
   構成:
@@ -9,7 +9,7 @@ z80boardsim 上で通しで検証する。
                           └ 実 TCP ─→ このスクリプトの待受(:9100)
 
   実機では「iosim.c の模擬 + at_modem.py」の位置に ESP-WROOM-02
-  (arch/z80board/esp/tzesp_at)が入る。Z80 側(user/netesp.c)のコードは
+  (arch/z80-tkboard/esp/tzesp_at)が入る。Z80 側(user/netesp.c)のコードは
   どちらでも同じ。
 
   検証項目:
@@ -29,8 +29,8 @@ import threading
 import time
 
 TIZIX = os.environ.get("TIZIX_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-ARCH_DIR = os.path.join(TIZIX, "arch", "z80board")
-SIM_CMD = ["./z80boardsim", "-x", "../../build/arch/z80board/obj/kernel.ihx"]
+ARCH_DIR = os.path.join(TIZIX, "arch", "z80-tkboard")
+SIM_CMD = ["./z80boardsim", "-x", "../../build/arch/z80-tkboard/obj/kernel.ihx"]
 
 MODEM_PORT = 8080
 TARGET_PORT = 9100

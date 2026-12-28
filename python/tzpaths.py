@@ -2,7 +2,7 @@
 
 arch 分離(src/ と arch/$ARCH/)に伴い、cpmsim バイナリと FAT/boot ディスクは
 arch/$ARCH/ 配下へ移動した。各テストスクリプトがパスを直書きしないよう、ここに
-一元化する。環境変数 TIZIX_ARCH で切替(既定 z80pack)。
+一元化する。環境変数 TIZIX_ARCH で切替(既定 z80-z80pack)。
 
 使い方:
     import os, sys
@@ -17,30 +17,31 @@ import subprocess
 import time
 
 TIZIX    = os.environ.get("TIZIX_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-ARCH     = os.environ.get("TIZIX_ARCH", "z80pack")
+ARCH     = os.environ.get("TIZIX_ARCH", "z80-z80pack")
 ARCH_DIR = os.path.join(TIZIX, "arch", ARCH)
 
 DISKS_DIR = os.path.join(ARCH_DIR, "disks")
 DRIVEA    = os.path.join(DISKS_DIR, "drivea.dsk")
-DRIVEB    = os.path.join(DISKS_DIR, "driveb.dsk")
+DRIVEB    = os.path.join(DISKS_DIR, "drivei.dsk")      # the FAT volume (cpmsim: drive I)
 
 # cpmsim は ARCH_DIR に置いた実体を、その場を cwd にして "-d disks" で起動する。
 CPMSIM_CWD = ARCH_DIR
 CPMSIM_CMD = ["./cpmsim", "-d", "disks"]
-DRIVEB_SIZE = 256256
+DRIVEB_SIZE = 4177920
 
 # z80-pc8801: 当面は cpmsim を流用(PC-8801 固有のハードは未実装の骨組み)。
 #   disks/*.dsk は raw(D88 は実機/エミュレータ用に別に出る)。
 #   ビルド系・カーネル・コマンドの回帰用で、PC-8801 ハードの検証にはならない。
 if ARCH == "z80-pc8801":
+    DRIVEB = os.path.join(DISKS_DIR, "driveb.dsk")
     DRIVEB_SIZE = None
 
-# z80board(#71): z80boardsim は ROM 像ではなく kernel.ihx を -x で受け取り、
-#   SD カードは arch/z80board/sdcard.img(FAT)。TIZIX_ARCH=z80board で
+# z80-tkboard(#71): z80boardsim は ROM 像ではなく kernel.ihx を -x で受け取り、
+#   SD カードは arch/z80-tkboard/sdcard.img(FAT)。TIZIX_ARCH=z80-tkboard で
 #   既存の pty テスト(test_vi 等)を実機相当の SD/SPI ドライバ経路で回せる。
-if ARCH == "z80board":
+if ARCH == "z80-tkboard":
     DRIVEB = os.path.join(ARCH_DIR, "sdcard.img")
-    CPMSIM_CMD = ["./z80boardsim", "-x", "../../build/arch/z80board/obj/kernel.ihx"]
+    CPMSIM_CMD = ["./z80boardsim", "-x", "../../build/arch/z80-tkboard/obj/kernel.ihx"]
     DRIVEB_SIZE = None
 
 # m68k-mega: m68ksim(カーネル像 + FAT ディスク)。TIZIX_ARCH=m68k-mega で

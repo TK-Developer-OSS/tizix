@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_rx.py - rx(XMODEM 受信)をホスト側の XMODEM 送信で検証する(#58)
 #
-#   使い方: python3 python/test_rx.py [z80pack|z80board]   (省略時は TIZIX_ARCH)
+#   使い方: python3 python/test_rx.py [z80-z80pack|z80-tkboard]   (省略時は TIZIX_ARCH)
 #   ゲストで `rx /root/rx.txt` を起動し、ホストが送信側になって CRC モードの
 #   128B パケットで送る。受信後に cat で中身を突き合わせる(複数パケットで
 #   中身が 1 パケットずれる / 途中で止まる、の両方を検出する)。

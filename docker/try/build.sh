@@ -19,10 +19,10 @@ tar cf "$CTX/src.tar" -C "$TIZIX" \
     --exclude=./build --exclude=./out --exclude=./docker/ctx --exclude=./docker/try/ctx \
     --exclude=./autom4te.cache --exclude=./config.log --exclude=./config.status \
     --exclude=./config.mk --exclude=./task.md --exclude=./DEVELOP.md \
-    --exclude=./arch/z80pack/disks/drivea.dsk --exclude=./arch/z80pack/disks/driveb.dsk \
-    --exclude=./arch/z80board/disks --exclude=./arch/z80board/sdcard.img \
-    --exclude=./arch/z80pack/cpmsim --exclude=./arch/z80pack/receive \
-    --exclude=./arch/z80board/z80boardsim --exclude=./arch/m68k-mega/m68ksim \
+    --exclude=./arch/z80-z80pack/disks/drivea.dsk --exclude=./arch/z80-z80pack/disks/drivei.dsk \
+    --exclude=./arch/z80-tkboard/disks --exclude=./arch/z80-tkboard/sdcard.img \
+    --exclude=./arch/z80-z80pack/cpmsim --exclude=./arch/z80-z80pack/receive \
+    --exclude=./arch/z80-tkboard/z80boardsim --exclude=./arch/m68k-mega/m68ksim \
     --exclude=./arch/m68k-mega/rocket68 .
 cp "$TIZIX/docker/try/Dockerfile" "$TIZIX/docker/try/entrypoint.sh" \
    "$TIZIX/docker/try/tizix" "$TIZIX/docker/try/README.txt" "$CTX/"

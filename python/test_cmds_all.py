@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_cmds_all.py - 小さなコマンドを一通り起動する(スモーク)+ df / uptime(#56)
 #   以前は結果を見ずに走らせるだけで、しかも cpmsim 決め打ちだった
-#   (TIZIX_ARCH=z80board でも z80pack を起動していた)。tzpaths を使い、
+#   (TIZIX_ARCH=z80-tkboard でも z80pack を起動していた)。tzpaths を使い、
 #   外部化した df / uptime は出力の形を確かめる。
 import os
 import re

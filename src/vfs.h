@@ -43,7 +43,7 @@
 #define VT_DEV_FDA   6   /* /dev/fda  生ブロックデバイス(cpmsim drive A = boot/kernel) */
 #define VT_DEV_GPIO  8   /* /dev/gpio, /dev/gpio/N(PLAT_GPIODEV。dev_ops 経由) */
 #define VT_DEV_RGB   9   /* /dev/rgb(PLAT_DEVD。"R G B" を書くとドライバ・プロセスへ渡す、#419) */
-#define VT_DEV_FDB   7   /* /dev/fdb  生ブロックデバイス(cpmsim drive B = FAT ボリューム) */
+#define VT_DEV_FDB   7   /* /dev/fdb  生ブロックデバイス(FAT ボリューム。cpmsim では drive I) */
 
 #define VT_NOPARENT  0xFF   /* 親なし(root)                       */
 

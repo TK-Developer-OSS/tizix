@@ -294,7 +294,7 @@ static void emit_string_content(const char *s, FILE *out) {
         } else if (*s == '\r') {
             fprintf(out, "\"\n    .db 13\n    .ascii \"");
         } else if (*s == '\\') {
-            fprintf(out, "\\\\");
+            fprintf(out, "\"\n    .db 92\n    .ascii \"");   // sdas reads \\t as a backslash and a tab
         } else if (*s == '"') {
             fprintf(out, "\\\"");
         } else {
@@ -717,6 +717,9 @@ void generate_asm(Node *node, FILE *out) {
                                 fprintf(out, "    ld hl, (var_%s)\n", node->left->value);
                             }
                         }
+                        fprintf(out, "    ld (var_%s), hl\n", node->value);
+                    } else if (node->left->type == NODE_NUMBER) {       // p = 0;  (was dropped without a message)
+                        fprintf(out, "    ld hl, #%s\n", node->left->value);
                         fprintf(out, "    ld (var_%s), hl\n", node->value);
                     }
                 } else {

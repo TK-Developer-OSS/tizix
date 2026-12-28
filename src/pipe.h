@@ -23,6 +23,7 @@
 unsigned char pipe_setup(unsigned char rblk) __sdcccall(0);
 void pipe_attach_writer(unsigned char wblk) __sdcccall(0);
 void pipe_teardown(void) __sdcccall(0);          /* バッファブロックも解放 */
+void kill_proc(unsigned char blk) __sdcccall(0);  /* stop a process: free its first block and the PID_CONT ones after it */
 
 /* io.c の kputchar / kgetchar から呼ぶ。 */
 int  pipe_putc(int c) __sdcccall(0);          /* 追記。戻り c / -1(満杯 or reader 消滅) */

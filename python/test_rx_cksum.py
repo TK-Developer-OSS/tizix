@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_rx_cksum.py - rx を チェックサムモード(Tera Term の checksum 設定と同じ)の送信で検証する
 #
-#   使い方: python3 python/test_rx_cksum.py [z80pack|z80board]   (省略時は TIZIX_ARCH)
+#   使い方: python3 python/test_rx_cksum.py [z80-z80pack|z80-tkboard]   (省略時は TIZIX_ARCH)
 #   ゲストで `rx /root/rx.txt` を起動し、rx が 'C'(CRC)を出しても 1 バイト和の 132B パケットで
 #   送る(Tera Term の checksum 設定がこう振る舞い、1 パケット目で止まっていた)。受信後に cat で
 #   中身を突き合わせる。

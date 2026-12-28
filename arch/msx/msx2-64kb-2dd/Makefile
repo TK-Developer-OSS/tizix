@@ -23,6 +23,10 @@ NSEC     = 254          # kernel image sectors of 128B; s2.s (NBYTES) and the 66
 DISK   = disks/tizix.dsk
 FATDSK = disks/tizix.dsk
 
+# Packages on the disk (arch/packages.mk); left out: the newer CORE and NET commands
+PACKAGES    ?= MINIMAL CORE NET
+PKG_EXCLUDE ?= $(PKG_CORE_MORE) $(PKG_NET_MORE)
+
 include ../../common-sdcc.mk
 
 $(OBJDIR)/s2.rel: $(OBJDIR)/tramp.inc

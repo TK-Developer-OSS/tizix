@@ -6,7 +6,7 @@
 #     成果物だけを軽い Ubuntu に移す。コンパイラ類はこちらには入らない。
 #
 #   使い方:
-#     docker run -it --rm tizix-try tizix            … z80pack を起動(tizix m68k / tizix z80board も)
+#     docker run -it --rm tizix-try tizix            … z80pack を起動(tizix m68k / tizix z80-tkboard も)
 #     docker run -d --name tizix -p 10022:22 tizix-try … 常駐させて ssh で入る(tizix / tizix)
 
 # ---------------------------------------------------------------- build
@@ -15,12 +15,12 @@ COPY src.tar /tmp/
 # ビルド用イメージの entrypoint と同じく、シミュレータと rocket68 をツリーへ置いてから make
 RUN mkdir -p /work && tar xf /tmp/src.tar --no-same-owner -C /work && rm /tmp/src.tar && \
     cd /work && F=/opt/z80pack-tizix && \
-    cp "$F/cpmsim/cpmsim" "$F/cpmsim/srctools/receive" arch/z80pack/ && \
-    cp "$F/z80boardsim/z80boardsim" arch/z80board/ && \
+    cp "$F/cpmsim/cpmsim" "$F/cpmsim/srctools/receive" arch/z80-z80pack/ && \
+    cp "$F/z80boardsim/z80boardsim" arch/z80-tkboard/ && \
     mkdir -p arch/m68k-mega/rocket68 && cp -R /opt/rocket68/. arch/m68k-mega/rocket68/ && \
-    make && make ARCH=z80board && make ARCH=m68k-mega && \
-    ls -l arch/z80pack/disks/drivea.dsk arch/z80pack/disks/driveb.dsk arch/z80board/sdcard.img \
-          build/arch/z80board/obj/kernel.ihx build/arch/m68k-mega/obj/kernel.bin \
+    make && make ARCH=z80-tkboard && make ARCH=m68k-mega && \
+    ls -l arch/z80-z80pack/disks/drivea.dsk arch/z80-z80pack/disks/drivei.dsk arch/z80-tkboard/sdcard.img \
+          build/arch/z80-tkboard/obj/kernel.ihx build/arch/m68k-mega/obj/kernel.bin \
           build/arch/m68k-mega/obj/disk.img arch/m68k-mega/m68ksim
 
 # ---------------------------------------------------------------- runtime
@@ -40,8 +40,8 @@ COPY README.txt /home/tizix/README.txt
 # README は ssh ログイン時の motd にも出す。
 RUN chmod +x /usr/local/bin/tizix /usr/local/bin/tizix-try-entry && \
     cd /home/tizix/tizix && \
-    for f in arch/z80pack/disks/drivea.dsk arch/z80pack/disks/driveb.dsk \
-             arch/z80board/sdcard.img build/arch/m68k-mega/obj/disk.img; do \
+    for f in arch/z80-z80pack/disks/drivea.dsk arch/z80-z80pack/disks/drivei.dsk \
+             arch/z80-tkboard/sdcard.img build/arch/m68k-mega/obj/disk.img; do \
         mkdir -p ".pristine/$(dirname "$f")" && cp "$f" ".pristine/$f"; \
     done && \
     chown -R tizix:tizix /home/tizix && \

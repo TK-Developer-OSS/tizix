@@ -87,7 +87,7 @@ irq6_handler:
 
 /* ---- TRAP #1: KYIELD(自分から CPU を譲る、#94) ----
  *   irq6_handler と同じ save/pick/restore で次の走行可能スロットへ切り替える。
- *   tick(plt_interrupt)は進めない ── 時間は数えず、順番だけ回す(z80board の
+ *   tick(plt_interrupt)は進めない ── 時間は数えず、順番だけ回す(z80-tkboard の
  *   kyield_entry と同じ約束)。退避形式(movem の並び + SR:PC)は irq6_handler と
  *   完全に同じなので、ここで保存したコンテキストへタイマ側から戻っても、その逆でもよい。
  *   カーネルの待ちループ(con_break / kgetchar / getticks / init / proc_block)から

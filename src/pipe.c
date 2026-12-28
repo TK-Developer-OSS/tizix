@@ -21,7 +21,7 @@
  *   かつ「掟」税が重い。カーネル(block0、iy_reg 非適用)なら素直に書ける。
  *   sh の run_kpipe はこれを 1 回呼ぶだけ。
  *
- *   詳細は DEVELOP.md「VFS 一本化」/ task.md #27。 */
+ *   「VFS 一本化」の考え方は src/vfs.h の冒頭。 */
 #include "kmem.h"
 #include "kernel.h"     /* proc_block / proc_wake */
 #include "kexec.h"      /* kexec_argv */
@@ -291,8 +291,10 @@ static void pipe_fname(char *dst, const char *name)
 /* プロセス強制終了: 先頭ブロック + 継続ブロック(PID_CONT)を解放する。
  *   crt0.s _kexit と同じ範囲。直接 pid[blk]=0 だけだと 2 ブロック
  *   プロセス(cp / 肥大コマンド)の継続枠がリークする。 */
-static void kill_proc(volatile unsigned char *pid, unsigned char blk)
+void kill_proc(unsigned char blk) __sdcccall(0)
 {
+    volatile unsigned char *pid = (volatile unsigned char *)KW_PIDTAB;
+
     if (blk == 0 || blk > PROC_BLOCK_MAX) return;
 #ifdef PLAT_NET
     if (knet_owner == blk) {            /* as proc_release: its connection goes too */
@@ -331,16 +333,22 @@ unsigned char krun_pipe(const char *ln, const char *lp, unsigned char lc,
     pipe_fname(fn, rn);
     rb = kexec_argv(fn, rp, rc);
     if (rb == 0 || rb == 0xFF || !pipe_setup(rb)) {
-        if (rb != 0xFF) kill_proc(pid, rb);
+        if (rb != 0xFF) kill_proc(rb);
         return 1;
     }
 
     /* writer 起動 */
+#if defined(PLAT_FLAT32)
+    /* pipe_setup turned the interrupts on again.  Off while the writer is loaded: the reader runs already, and when it
+     * opened a file in that time (sort, tac) two processes were inside FatFs and the disk was damaged.  The loop below
+     * turns them on (con_break). */
+    IRQ_OFF();
+#endif
     pipe_fname(fn, ln);
     wb = kexec_argv(fn, lp, lc);
     if (wb == 0 || wb == 0xFF) {
         pipe_teardown();
-        kill_proc(pid, rb);
+        kill_proc(rb);
         return 1;
     }
     pipe_attach_writer(wb);
@@ -351,11 +359,11 @@ unsigned char krun_pipe(const char *ln, const char *lp, unsigned char lc,
         if (pid[wb] == 0) pipe_note_exit(wb);
         if (pid[rb] == 0) {
             pipe_note_exit(rb);
-            if (pid[wb] != 0) kill_proc(pid, wb);   /* reader 終了 → writer 刈る(ovf 含む) */
+            if (pid[wb] != 0) kill_proc(wb);   /* reader 終了 → writer 刈る(ovf 含む) */
         }
         if (con_break()) {
-            kill_proc(pid, wb);
-            kill_proc(pid, rb);
+            kill_proc(wb);
+            kill_proc(rb);
             ret = 3;
         }
     }

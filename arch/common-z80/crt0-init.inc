@@ -1,5 +1,5 @@
 ;===================================================================
-; arch/common-z80/crt0-init.inc - RAM とスケジューラ表の初期化(z80pack / z80board 共通)
+; arch/common-z80/crt0-init.inc - RAM とスケジューラ表の初期化(z80-z80pack / z80-tkboard 共通)
 ;
 ;   arch/<arch>/crt0.s の start: の中、ボードの立ち上げ(ベクタの設置 / UART の
 ;   ブリングアップ)が済んだ位置で .include する。SP は張り済みであること。

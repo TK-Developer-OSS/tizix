@@ -1,15 +1,15 @@
 ;===================================================================
-; arch/common-z80/crt0-sched.inc - スケジューラ本体と _kexit(z80pack / z80board 共通)
+; arch/common-z80/crt0-sched.inc - スケジューラ本体と _kexit(z80-z80pack / z80-tkboard 共通)
 ;
 ;   arch/<arch>/crt0.s の ISR の中で .include する。**AF を積んだ直後**の位置に置くこと:
 ;     z80pack    isr:        push af  → ここ
-;     z80board   isr_timer:  (isr: で push af 済み。~RXF の受信ドレインは arch 側で済ませて) → ここ
+;     z80-tkboard   isr_timer:  (isr: で push af 済み。~RXF の受信ドレインは arch 側で済ませて) → ここ
 ;   残りの 5 レジスタを積み、tick を進め、SP を sp_tbl に控え、次の runnable ブロックを
 ;   選んで、その SP から 6 レジスタを降ろして reti する。
 ;
 ;   途中から入れるラベル:
 ;     tick_and_save  6 レジスタを積み終えた状態で入る(tick を進める)
-;     isr_save       同上だが tick は数えない。z80board の kyield_entry(KYIELD =
+;     isr_save       同上だが tick は数えない。z80-tkboard の kyield_entry(KYIELD =
 ;                    call 0x006D)がここへ合流する ── 時間を進めるのはタイマ割込みだけ(#71)
 ;     sched_pick     退避せずに次を選ぶ。_kexit(死んだ文脈は捨てる)が使う
 ;===================================================================
@@ -34,6 +34,13 @@ isr_save:
         ld      (hl), e
         inc     hl
         ld      (hl), d
+        ; fs_busy != 0: the kernel is inside FatFs or a disk driver for this process (src/kmem.h FS_ENTER).
+        ;   Those are not reentrant, so the same process goes on: no switch, from the timer or from KYIELD (#484).
+        ld      a, (KW_CURRENT)
+        ld      b, a
+        ld      a, (_fs_busy)
+        or      a
+        jr      nz, rr_ok
         ; pick: 次の runnable ブロックへ。
         ;   ローテは block0..7 全周(block0=idle を含む)。
         ;   走らせないもの: pid == 0(free)/ PID_DRIVER(block1 の DRIVER 予約、飛び地)/
@@ -81,7 +88,7 @@ rr_next:
         ld      a, b
         jr      rr_lp
 rr_ok:
-        ; --- 実機プローブ(z80board。無効化中): 切り替え先ブロック番号を最初の 16 回だけ出す ---
+        ; --- 実機プローブ(z80-tkboard。無効化中): 切り替え先ブロック番号を最初の 16 回だけ出す ---
         ;   使うときは _DATA に isr_probe_n(.ds 1)を足して下を生かす。
         ;ld      a, (isr_probe_n)
         ;cp      #16

@@ -24,7 +24,7 @@ LOGDIR=$TIZIX/build/regress/$(date +%Y%m%d)
 mkdir -p "$LOGDIR"
 
 case "${1:-}" in
-    # ★cleandisk は driveb.dsk(FAT 側)しか作り直さない。**カーネルが載るのは
+    # ★cleandisk は drivei.dsk(FAT 側)しか作り直さない。**カーネルが載るのは
     #   drivea.dsk** で、そちらは `all: $(DISK) $(FATDSK)` の $(DISK) 側。
     #   cleandisk だけだと kernel.ihx は再ビルドされるのに起動ディスクへ
     #   書かれず、**直したはずのカーネルが載っていない**状態でテストが走る
@@ -38,7 +38,8 @@ esac
 # cpmsim を使う pty テスト。順序は「速いもの・素性の確かなものから」。
 TESTS="test_cmds_all test_pwd_cd test_vfs_step8 test_vfs_step9 test_vfs_step10 \
        test_5b_pipe test_sed test_dev_dd test_spawn test_ovl test_xblk test_vi \
-       test_sh_hist test_ls_format test_pipe_kill test_5a_waitwake test_calli test_args test_rx test_rx_cksum"
+       test_sh_hist test_ls_format test_pipe_kill test_5a_waitwake test_calli test_args test_rx test_rx_cksum test_kill_blocks test_kill_head \
+       test_core"
 
 rc=0
 echo "=== regression ==="
@@ -61,7 +62,7 @@ if sh "$TIZIX/python/run_dev_dd_check.sh"; then :; else rc=1; fi
 # DRIVER.BIN は 0x9000 から 4096B しか載らない。溢れてもリンクは通り、
 # 実行時に末尾の関数へ飛んだ瞬間に落ちる ── ビルドの度に見ておく。
 echo "=== driver size guard (l__CODE must be <= 0x1000) ==="
-DMAP="$TIZIX/build/arch/z80pack/user/driver.map"
+DMAP="$TIZIX/build/arch/z80-z80pack/user/driver.map"
 if [ -f "$DMAP" ]; then
     L=$(awk '$2=="l__CODE"{print $1}' "$DMAP")
     if [ -n "$L" ] && [ "$((0x$L))" -le 4096 ]; then
@@ -73,28 +74,28 @@ if [ -f "$DMAP" ]; then
 else
     echo "  (driver.map が無い。make してから)"
 fi
-# #87: z80board は block1 の末尾 0x9F00-0x9FFF を FT245 受信リングに使うので、
+# #87: z80-tkboard は block1 の末尾 0x9F00-0x9FFF を FT245 受信リングに使うので、
 # DRIVER は 0xF00 未満でなければならない(越えると受信バイトが DRIVER のコードを壊す)。
-ZDMAP="$TIZIX/build/arch/z80board/user/driver.map"
+ZDMAP="$TIZIX/build/arch/z80-tkboard/user/driver.map"
 if [ -f "$ZDMAP" ]; then
     L=$(awk '$2=="l__CODE"{print $1}' "$ZDMAP")
     if [ -n "$L" ] && [ "$((0x$L))" -le 3840 ]; then
-        echo "  z80board l__CODE=0x$L  OK (<= 0xF00)"
+        echo "  z80-tkboard l__CODE=0x$L  OK (<= 0xF00)"
     else
-        echo "  z80board l__CODE=0x$L  OVER 0xF00 -- 0x9F00 からの受信リングと重なる"
+        echo "  z80-tkboard l__CODE=0x$L  OVER 0xF00 -- 0x9F00 からの受信リングと重なる"
         rc=1
     fi
 fi
 
-# 共有 src/ を少し太らせると、**z80pack より先に z80board の ROM(32KB)が溢れる**
-# (z80board は SD/SPI ドライバをカーネルに持つぶん約 1.1KB 重い。task.md #71)。
+# 共有 src/ を少し太らせると、**z80pack より先に z80-tkboard の ROM(32KB)が溢れる**
+# (z80-tkboard は SD/SPI ドライバをカーネルに持つぶん約 1.1KB 重い。task.md #71)。
 # 上のテストは z80pack でしか回らないので、ここでカーネル ROM だけ作って見張る。
 # user/ のビルドは要らない(boot.rom は kernel.ihx だけに依存)。
-echo "=== z80board ROM guard (kernel must fit 0x8000) ==="
-if OUT=$(make -C "$TIZIX/arch/z80board" boot.rom 2>&1); then
+echo "=== z80-tkboard ROM guard (kernel must fit 0x8000) ==="
+if OUT=$(make -C "$TIZIX/arch/z80-tkboard" boot.rom 2>&1); then
     # boot.rom が最新だと make は何も言わないので、空きは kernel.ihx から毎回数える
     # (空きが十数バイトしか無い時期があるので、毎回見えるようにしておく)。
-    python3 - "$TIZIX/build/arch/z80board/obj/kernel.ihx" <<'PY'
+    python3 - "$TIZIX/build/arch/z80-tkboard/obj/kernel.ihx" <<'PY'
 import sys
 m = 0
 for l in open(sys.argv[1]):
@@ -105,7 +106,7 @@ print("  ROM image end 0x%04X / ROM limit 0x8000  (free %d B)" % (m, 0x8000 - m)
 PY
 else
     echo "$OUT" | grep -E "ROM limit|too small|rror" | head -3 | sed 's/^/  /'
-    echo "  z80board のカーネルが ROM に入らない(共有 src/ を太らせた?)"
+    echo "  z80-tkboard のカーネルが ROM に入らない(共有 src/ を太らせた?)"
     rc=1
 fi
 
@@ -120,15 +121,15 @@ else
     rc=1
 fi
 
-# z80board(実機の本命)を z80boardsim で。SD / FT245 受信 / ESP(bit-bang UART)の
+# z80-tkboard(実機の本命)を z80boardsim で。SD / FT245 受信 / ESP(bit-bang UART)の
 # 経路は z80pack には無いので、ここで見る。z80boardsim が無ければ飛ばす。
 # REGRESS_SKIP_Z80BOARD=1 で省略できる(時間短縮用)。
-if [ -x "$TIZIX/arch/z80board/z80boardsim" ] && [ -z "${REGRESS_SKIP_Z80BOARD:-}" ]; then
-    echo "=== z80board (z80boardsim) ==="
-    if make -C "$TIZIX/arch/z80board" > "$LOGDIR/z80board_make.log" 2>&1; then
-        for t in test_cmds_all test_args test_rx test_rx_cksum test_esp_net; do
+if [ -x "$TIZIX/arch/z80-tkboard/z80boardsim" ] && [ -z "${REGRESS_SKIP_Z80BOARD:-}" ]; then
+    echo "=== z80-tkboard (z80boardsim) ==="
+    if make -C "$TIZIX/arch/z80-tkboard" > "$LOGDIR/z80board_make.log" 2>&1; then
+        for t in test_cmds_all test_args test_rx test_rx_cksum test_core test_esp_net; do
             printf '  %-16s ' "$t"
-            if TIZIX_ARCH=z80board timeout 400 python3 "$TIZIX/python/$t.py" z80board \
+            if TIZIX_ARCH=z80-tkboard timeout 400 python3 "$TIZIX/python/$t.py" z80-tkboard \
                     > "$LOGDIR/zb_$t.log" 2>&1; then
                 echo "PASS"
             else
@@ -137,11 +138,11 @@ if [ -x "$TIZIX/arch/z80board/z80boardsim" ] && [ -z "${REGRESS_SKIP_Z80BOARD:-}
             fi
         done
     else
-        echo "  make ARCH=z80board が失敗($LOGDIR/z80board_make.log)"
+        echo "  make ARCH=z80-tkboard が失敗($LOGDIR/z80board_make.log)"
         rc=1
     fi
 else
-    echo "=== z80board (z80boardsim) === SKIP: $([ -n "${REGRESS_SKIP_Z80BOARD:-}" ] && echo "REGRESS_SKIP_Z80BOARD が立っている" || echo "arch/z80board/z80boardsim が無い(make sims)")"
+    echo "=== z80-tkboard (z80boardsim) === SKIP: $([ -n "${REGRESS_SKIP_Z80BOARD:-}" ] && echo "REGRESS_SKIP_Z80BOARD が立っている" || echo "arch/z80-tkboard/z80boardsim が無い(make sims)")"
 fi
 
 # スロット方式(PLAT_FLAT32)のアーキで回すテスト。m68k-mega と esp32-wroom-32e は
@@ -152,7 +153,7 @@ fi
 FLAT32_TESTS="test_args test_ls_format test_ps_m68k test_pwd_cd test_sh_hist \
               test_vfs_step8 test_vfs_step9 test_vfs_step10 test_5b_pipe \
               test_cmds_all test_dev_dd test_sed test_pipe_kill test_vi test_rx test_rx_cksum \
-              test_mbox test_lfn test_tzsh"
+              test_mbox test_lfn test_tzsh test_core"
 
 # m68k-mega(m68ksim)。リリース対象の 3 アーキ目。REGRESS_SKIP_M68K=1 で省略できる。
 # m68ksim は下の make が作る(rocket68 のソースがあれば)。以前は「m68ksim が既にある」ことを
@@ -187,6 +188,12 @@ else
     fi
 fi
 
+# The tests stop QEMU when they are done.  If the guest is writing at that moment (the shell saves its history), a 4KB
+# block of the flash is left erased, and the tests after it fail.  So each ESP32 test starts on the disk make built.
+fresh_flash() {
+    dd if="$TIZIX/build/arch/$1/obj/disk.img" of="$TIZIX/build/arch/$1/obj/flash.bin" bs=1048576 seek=1 conv=notrunc 2>/dev/null
+}
+
 # esp32-wroom-32e(Espressif QEMU、-machine esp32。#108)。REGRESS_SKIP_ESP32=1 で省略できる。
 # m68k-mega と同じ PLAT_FLAT32 のポートなので、同じテストを回す。ツールチェインと QEMU は
 # PATH に要る(rocky9 では ~/bin)。無ければ理由を出して飛ばす。
@@ -207,6 +214,7 @@ else
     if make -C "$TIZIX/arch/esp32-wroom-32e" > "$LOGDIR/esp32_make.log" 2>&1; then
         for t in $FLAT32_TESTS test_esp32d test_multislot test_dev_gpio test_subcore; do
             printf '  %-16s ' "$t"
+            fresh_flash esp32-wroom-32e
             if TIZIX_ARCH=esp32-wroom-32e timeout 400 python3 "$TIZIX/python/$t.py" esp32-wroom-32e \
                     > "$LOGDIR/esp32_$t.log" 2>&1; then
                 echo "PASS"
@@ -238,6 +246,7 @@ else
     if make -C "$TIZIX/arch/esp32-s3" > "$LOGDIR/esp32s3_make.log" 2>&1; then
         for t in $FLAT32_TESTS test_esp32d test_multislot test_dev_gpio test_subcore; do
             printf '  %-16s ' "$t"
+            fresh_flash esp32-s3
             if TIZIX_ARCH=esp32-s3 timeout 400 python3 "$TIZIX/python/$t.py" esp32-s3 \
                     > "$LOGDIR/esp32s3_$t.log" 2>&1; then
                 echo "PASS"

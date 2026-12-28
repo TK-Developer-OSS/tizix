@@ -2,7 +2,7 @@
 #ifndef FATCMD_H
 #define FATCMD_H
 
-int  fat_init(void);            /* f_mount driveb。戻り 0=FR_OK。call once at shell start */
+int  fat_init(void);            /* f_mount drivei。戻り 0=FR_OK。call once at shell start */
 int  fat_isdir(const char *path);/* path がディレクトリなら 1(sh の cd 用)。"/" は常に 1 */
 
 #ifndef ARCH_X86_IA16

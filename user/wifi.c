@@ -1,5 +1,5 @@
 /* user/wifi.c - ESP-WROOM-02 へ AT コマンドを 1 行送って応答を表示する
- *   (z80board 専用。net.bin = user/netesp.c が常駐している前提)。
+ *   (z80-tkboard 専用。net.bin = user/netesp.c が常駐している前提)。
  *
  *   net.bin は TCP の中継しかしないので、AP への参加や IP の確認には
  *   「AT コマンドを 1 行だけ通す」経路が要る。それが kmem.h の
@@ -14,13 +14,13 @@
  *
  *   ESP-AT は CWJAP の結果をフラッシュに覚えるので、参加は一度やれば
  *   次の電源投入から自動で繋がる(純正 ESP-AT と同じ挙動を
- *   arch/z80board/esp/tzesp_at にも入れてある)。
+ *   arch/z80-tkboard/esp/tzesp_at にも入れてある)。
  */
 #include "stdio.h"
 #include "string.h"
 #include "kmem.h"
 #if !defined(ARCH_Z80BOARD)
-#error "the ESP-WROOM-02 network is for z80board only (ARCH_Z80BOARD)"
+#error "the ESP-WROOM-02 network is for z80-tkboard only (ARCH_Z80BOARD)"
 #endif
 
 extern unsigned int getticks(void);

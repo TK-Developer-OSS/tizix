@@ -2,7 +2,7 @@
 #
 #   作り方(tizix のルートで): sh docker/build.sh
 #   使い方: docker run --rm -v "$PWD":/tizix tizix                 … 3 アーキをビルドして回帰
-#           docker run --rm -v "$PWD":/tizix tizix make ARCH=z80board
+#           docker run --rm -v "$PWD":/tizix tizix make ARCH=z80-tkboard
 #   (podman / SELinux 環境では -v "$PWD":/tizix:Z)
 #
 #   イメージに入るのはビルド環境一式(ツールとシミュレータ)だけ。tizix のソースは入れず、

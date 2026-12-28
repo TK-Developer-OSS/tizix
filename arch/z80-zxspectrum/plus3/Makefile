@@ -27,6 +27,10 @@ FATDSK = disks/fat.img
 
 # vi: 32 columns (31 written, the last one would scroll), no file name on the status line
 TZDEFS = -DTCOLS=31 -DVI_NO_NAME
+# Packages on the disk (arch/packages.mk); left out: the newer CORE and NET commands
+PACKAGES    ?= MINIMAL CORE NET
+PKG_EXCLUDE ?= $(PKG_CORE_MORE) $(PKG_NET_MORE)
+
 include ../../common-sdcc.mk
 
 $(OBJDIR)/boot.rel: boot.s | $(OBJDIR)

@@ -541,7 +541,7 @@ int drv_kbhit(void) __sdcccall(0)
 
 /* 端末の生モード(drv_tbl[48]、tty の ISIG 無効に相当)。on=1 で呼んだプロセスの間
  * Ctrl+C を割り込みにしない(判定は src/io.c の con_break、戻すのは rx 自身と、前景ジョブ終了後の sh)。
- * 中身は src/io.c の con_setraw(m68k 用)と同じだが、z80board のカーネル ROM に
+ * 中身は src/io.c の con_setraw(m68k 用)と同じだが、z80-tkboard のカーネル ROM に
  * 21B の余地が無かったので z80 では DRIVER(RAM)に置く。 */
 void drv_conraw(unsigned char on) __sdcccall(0)
 {

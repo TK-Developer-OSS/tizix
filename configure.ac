@@ -18,7 +18,7 @@ tz_nl='
 '
 
 dnl ------------------------------------------------------------------
-dnl SDCC 4.5.0(z80 系 2 アーキ: z80pack / z80board)
+dnl SDCC 4.5.0(z80 系 2 アーキ: z80-z80pack / z80-tkboard)
 dnl ------------------------------------------------------------------
 AC_ARG_WITH([sdcc],
   [AS_HELP_STRING([--with-sdcc=DIR], [SDCC 4.5.0 の bin ディレクトリ(既定: PATH から探す)])],
@@ -128,7 +128,7 @@ if test -z "$TZ_RECEIVE"; then
     tz_warn="$tz_warn$tz_nl  - receive(z80pack の cpmsim/srctools)が PATH に無い → cpmsim が起動直後に落ちる"
   fi
 fi
-for tz_s in z80pack/cpmsim z80board/z80boardsim; do
+for tz_s in z80-z80pack/cpmsim z80-tkboard/z80boardsim; do
   if test ! -x "$srcdir/arch/$tz_s"; then
     if test -n "$Z80PACK_DIR"; then
       tz_warn="$tz_warn$tz_nl  - arch/$tz_s が無い → configure の後に make sims で作れる"
@@ -164,6 +164,6 @@ AC_OUTPUT
 
 echo
 echo "config.mk を書いた。次は:"
-echo "    make ARCH=z80pack        (既定。z80board / m68k-mega も同じ形)"
+echo "    make ARCH=z80-z80pack        (既定。z80-tkboard / m68k-mega も同じ形)"
 test -n "$Z80PACK_DIR" && echo "    make sims                (cpmsim / z80boardsim をフォークから作って arch/ へ置く)"
 echo "    sh python/run_regress.sh --build"

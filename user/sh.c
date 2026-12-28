@@ -51,7 +51,15 @@
 #define PIDTBL    ((volatile unsigned char *)KWA(0x8400))   /* pid_tbl[block] 0=free */
 #define OUTROUTE  ((volatile unsigned char *)KWA(0x851A))   /* out_route[block]      */
 #define SH_PID(n)          (PIDTBL[n])                 /* 0 = 終了済み      */
-#define SH_KILL(n)         (PIDTBL[n] = 0)
+#define SH_KILL(n)         sh_kill(n)
+/* Stop a process: its first block and the ones that continue it (0xFD = PID_CONT, src/kmem.h). With only the first
+ * freed, the others stayed taken and vi did not start again after Ctrl+C (#265). */
+static void sh_kill(unsigned char n)
+{
+    do
+        PIDTBL[n] = 0;
+    while (++n < 8 && PIDTBL[n] == 0xFD);
+}
 #define SH_ROUTE(n, r)     (OUTROUTE[n] = (r))
 #endif
 #define ROUTE_CONSOLE  0
@@ -464,7 +472,7 @@ static int exec_external(const char *cmd, const char *argpack, unsigned char arg
 /* A | B(両側外部)をカーネルパイプで繋ぐ。#27: 起動・結線・監視は
  *   カーネル(krun_pipe)へ移設。sh は結果コードを見てメッセージを出すだけ。
  *   戻り 1=out of memory / 2=ovf(4KB 超で打ち切り) / 3=Ctrl+C。 */
-static void run_kpipe(const char *cw, const char *apw, unsigned char apwn,
+static unsigned char run_kpipe(const char *cw, const char *apw, unsigned char apwn,
                       const char *cr, const char *apr, unsigned char aprn)
 {
     unsigned char rc = krun_pipe(cw, apw, apwn, cr, apr, aprn);
@@ -473,11 +481,16 @@ static void run_kpipe(const char *cw, const char *apw, unsigned char apwn,
     if (rc == 1) {
         if (cmd_missing(cw))      printf("sh: %s: not found\n", cw);
         else if (cmd_missing(cr)) printf("sh: %s: not found\n", cr);
+#ifdef SH_PIPE_FALLBACK
+        else return 1;                  /* no room for A + B + the 4KB buffer: the caller uses the temporary file */
+#else
         else                      printf("sh: out of memory\n");
+#endif
     }
     else if (rc == 2) printf("\nsh: pipe: truncated at 4KB\n");   /* 4KB 打ち切り: 出力途中の行を分離。
                                                      * 以前は rc==1 と同じ "out of memory" で原因が分からなかった */
     else if (rc == 3) say_ctrlc();
+    return 0;
 }
 #endif
 
@@ -558,7 +571,7 @@ static unsigned char run_one(const char *cmd, const char *arg,
     return r;
 }
 
-#if defined(TZ_SYSCALL) || defined(SH_PIPE_FILE)
+#if defined(TZ_SYSCALL) || defined(SH_PIPE_FILE) || defined(SH_PIPE_FALLBACK)
 /* A | B | C ...: the kernel pipe joins one pair only, so a longer line runs stage after stage through two temporary files
  * (the way a pipe with a builtin side does). stage = the first stage, next = the rest after its '|'. */
 static void run_chain(struct sh_state *S, char *stage, char *next)
@@ -574,6 +587,13 @@ static void run_chain(struct sh_state *S, char *stage, char *next)
         if (*cmd == 0 || prep_side(S, cmd, arg, S->argpack, sizeof S->argpack, &S->nargp) != 0) {
             printf("sh: bad args\n");
             break;
+        }
+        if (in && strcmp(cmd, "tail") == 0) {   /* tail reads its input twice: give it the file, as for `tail < file` */
+            char *q = S->argpack;
+            unsigned char n;
+            for (n = S->nargp; n; n--) q += strlen(q) + 1;
+            strcpy(q, in);
+            S->nargp++;
         }
         if (in && in_begin(in) != 0)
             break;
@@ -622,7 +642,7 @@ static unsigned char dispatch_line(struct sh_state *S)
         while (*pipe_rhs == ' ') pipe_rhs++;
     }
 
-#if defined(TZ_SYSCALL) || defined(SH_PIPE_FILE)
+#if defined(TZ_SYSCALL) || defined(SH_PIPE_FILE) || defined(SH_PIPE_FALLBACK)
     if (pipe_rhs && *pipe_rhs && strchr(pipe_rhs, '|')) {
         run_chain(S, S->line, pipe_rhs);
         return BUILTIN_NONE;
@@ -645,8 +665,8 @@ static unsigned char dispatch_line(struct sh_state *S)
 #ifndef SH_PIPE_FILE     /* SH_PIPE_FILE: no block is left for the kernel pipe's buffer (NES: sh + A + B fill the
                           * three banks), so every pipe goes through the temporary file below */
         if (!builtin_is(cmd) && !builtin_is(cmd2)) {
-            run_kpipe(cmd, S->argpackL, S->nargpL, cmd2, S->argpack, S->nargp);
-            return BUILTIN_NONE;
+            if (run_kpipe(cmd, S->argpackL, S->nargpL, cmd2, S->argpack, S->nargp) == 0)
+                return BUILTIN_NONE;
         }
 #endif
 
@@ -754,7 +774,7 @@ int main(int argc, char **argv)
 
     (void)argc; (void)argv;
 
-    /* z80board 実機プローブ(a〜e、2026-09-19 のブリングアップで使用):
+    /* z80-tkboard 実機プローブ(a〜e、2026-09-19 のブリングアップで使用):
      * 直接ポート出力。DRIVER/カーネルの出力経路を通らないので、printf 側が
      * 壊れていても main がどこまで進んだか見える。再度使う時は SH_PROBE を 1 に
      * (crt0sh.s の S/T/U も合わせて ; を外す)。push af/pop af は必須 ──

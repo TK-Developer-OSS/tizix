@@ -3,7 +3,7 @@
  *   Mega は CPU の SRAM を直接書けない(/DTACK のみ駆動)ので、UART と同じ
  *   1バイトずつポーリングする方式で SD カードの生セクタを読み書きする
  *   (plat.h SD_* 参照)。FAT の解釈は一切せず、FatFs(ff.c)がこの上で動く
- *   ── z80pack/z80board と同じ役割分担。
+ *   ── z80-z80pack/z80-tkboard と同じ役割分担。
  *
  *   実機・m68ksim(ソフト先行検証)の両方でこのファイルがそのまま使える
  *   (m68ksim.c 側が同じレジスタ規約をエミュレートする)。
@@ -61,7 +61,7 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count)
 }
 
 /* /dev/fda・/dev/fdb の生セクタ(src/dev.c の kdev_* が呼ぶ)。SD は 1 枚
- * なので drive は無視 ── z80board と同じく fda も fdb も同じ媒体を指す。
+ * なので drive は無視 ── z80-tkboard と同じく fda も fdb も同じ媒体を指す。
  * op: 0=read 1=write。戻り 0=OK / 非0=エラー。 */
 unsigned char disk_raw_rw(unsigned char drive, unsigned char *buf,
                           unsigned sect, unsigned char op)

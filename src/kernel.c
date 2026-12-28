@@ -4,6 +4,9 @@
 #ifdef PLAT_NET
 #include "knet.h"
 #endif
+#if !defined(PLAT_FLAT32) && !defined(ARCH_X86_IA16) && !defined(ARCH_M6502_NES)
+unsigned char fs_busy;                  /* kmem.h FS_ENTER / FS_LEAVE; read by arch/common-z80/crt0-sched.inc */
+#endif
 #if defined(PLAT_FLAT32)
 #include "phdr.h"
 #endif
@@ -25,7 +28,7 @@ typedef char kw_u32_aligned[((KW_O_SPTBL | KW_O_EPOCH | KW_O_TICKS | KW_O_VTREE 
 #elif defined(ARCH_Z80PACK)
 __sfr __at 27 TIMER;   /* cpmsim 仮想デバイス。out 1 で 100Hz tick が回り出す */
 #endif
-/* z80board: TIMER デバイスは無い。tick は PIC(PIC_RESET_IC.X)が Z80 /INT を
+/* z80-tkboard: TIMER デバイスは無い。tick は PIC(PIC_RESET_IC.X)が Z80 /INT を
  * 外部駆動して供給するので、Z80 側は im 1 / ei するだけでよい。 */
 
 /* 時刻/tick はすべて絶対番地に置く。
@@ -81,7 +84,7 @@ void kernel_init(void)
 #if defined(ARCH_Z80PACK)
     TIMER = 1;                    /* out (27),1 : cpmsim 仮想 100Hz tick を起動 */
 #endif
-    /* z80board(#59): ei 解禁。Z80_INT は FT245 ~RXF と PIC GP5(タイマ、
+    /* z80-tkboard(#59): ei 解禁。Z80_INT は FT245 ~RXF と PIC GP5(タイマ、
      * 2026-09-19 配線)のダイオード OR。crt0.s の isr が SYS_STAT_PORT の
      * bit6(~RXF)で振り分ける ── ~RXF なら 1 バイトドレインして戻るだけ、
      * それ以外は GP5 起因として tick++ + save/pick/restore(isr_timer)。
@@ -108,7 +111,7 @@ void kernel_init(void)
 
 #if defined(PLAT_FLAT32)
 /* ---- PLAT_FLAT32: 眠り / 起こすはプロセスの見出し(src/phdr.h、データ枠の先頭 32B)の欄で。
- * task.md #112。z80 / x86 の KW_BLOCKED / KW_WAKEPEND 表の代わり。期限(起きる時刻)も持てる:
+ * z80 / x86 の KW_BLOCKED / KW_WAKEPEND 表の代わり。期限(起きる時刻)も持てる:
  * 期限が来たらスケジューラ(slot_runnable)が欄を落として走らせる。 */
 unsigned char kphdr0[PH_SIZE] __attribute__((aligned(4)));   /* slot0 の見出し */
 
@@ -329,7 +332,7 @@ unsigned int uptime_sec(void)
 
 unsigned int getticks(void) __sdcccall(0)
 {
-    /* z80board: 時間待ちループ(getc_timeout / sleep)が getticks を回す間に
+    /* z80-tkboard: 時間待ちループ(getc_timeout / sleep)が getticks を回す間に
      * 他のプロセスへ譲る。**KYIELD は tick を進めない**(#71 で修正。以前は
      * タイマ未結線時代の名残で 1 回ごとに tick++ しており、待ちが実時間に
      * ならなかった)。z80pack 等では KYIELD は空。 */

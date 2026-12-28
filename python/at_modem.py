@@ -1,8 +1,8 @@
 """at_modem.py - ESP32 AT ファームウェア(ESP-AT)の簡易エミュレータ。
 
-想定シナリオ: z80board が ESP32 に SPI bit-bang で接続し、ESP-AT コマンド
+想定シナリオ: z80-tkboard が ESP32 に SPI bit-bang で接続し、ESP-AT コマンド
 セット(AT+CWJAP / AT+CIPSTART / AT+CIPSEND / +IPD 等)を叩いて WiFi 経由の
-TCP 通信を行う。実機の ESP32 がまだ無くても、z80board 側(または将来の
+TCP 通信を行う。実機の ESP32 がまだ無くても、z80-tkboard 側(または将来の
 net.c 相当のドライバ)の AT コマンド送受信シーケンスを先行してテストできる
 よう、TCP 越しに ESP-AT の主要コマンドへ応答するテストベッドとして作った。
 
@@ -28,7 +28,7 @@ net.c 相当のドライバ)の AT コマンド送受信シーケンスを先行
     上記以外                        -> ERROR
 
 相手からの受信は非同期スレッドが監視し、`+IPD,<len>:<raw bytes>` として
-クライアント(z80board/net.c 側)へそのまま流す。
+クライアント(z80-tkboard/net.c 側)へそのまま流す。
 
 使い方:
     python3 at_modem.py                    # 既定 8080 で待受
