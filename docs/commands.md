@@ -137,7 +137,9 @@ no quotes.
 How a machine reaches the network decides which commands it has:
 
 - **`z80-z80pack` and `z80-tkboard`** have a link that carries one TCP connection.  A daemon owns it, so start `net &`
-  first.  On cpmsim the link is a socket of the PC.  On the board it is an ESP-WROOM-02; join the WiFi with `wifi` first.
+  first.  On cpmsim it is a modem that `make run` sets up on the PC.  On the board it is an ESP-WROOM-02; join the WiFi
+  with `wifi` first.  If a command that you stopped with Ctrl+C left the connection up (`netstat` shows it), `kill` the
+  daemon and start `net &` again.
 - **`esp32-wroom-32e`** has a TCP/IP stack in its kernel and needs no daemon.  The WiFi settings are in `/etc/wifi`;
   see [its page](esp32-wroom-32e/README.md).
 

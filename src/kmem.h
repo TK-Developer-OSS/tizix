@@ -247,7 +247,7 @@
 /* ------------------------------------------------------------------
  * ネットワーク中継バッファ(2026-09-16、outbound TCP のみ・同時1本)
  *
- *   client socket #1(port 50/51、iosim.c の ATD dial-on-demand 拡張)は
+ *   client socket #1(port 50/51。その先は Hayes モデム)は
  *   カーネルに焼き込むには重すぎるので、常駐する外部コマンド net.bin
  *   (`net &` で起動)がポーリングして中継する。wget/ftp 等の呼び出し側は
  *   ここを直接読み書きする(保護なし、KW_PATHS 等と同じ流儀)。
@@ -255,12 +255,9 @@
  *   プロトコル:
  *     1. 呼び出し側が KW_NETHOST に NUL 終端 "host:port" を書き、
  *        KW_NETCMD に NETCMD_CONNECT を立てる。
- *     2. net.bin がそれを拾い "ATD<host>:<port>\n" を port 51 へ送る。
- *        iosim.c 側の connect() はこの `\n` を受けた瞬間に同期的に完了する
- *        (netd1_out 参照)ので、net.bin は送り終えた時点で KW_NETSTATE を
- *        NETSTATE_CONNECTED にしてよい。ただし成否を区別するビットは
- *        iosim.c 側に無いため、実際に繋がったかは呼び出し側がタイムアウト
- *        や応答の有無で判断すること(見た目上は「楽観的に接続済み」扱い)。
+ *     2. The daemon dials ("ATDT host:port" to the modem of python/cpmsim.py; ESP-AT on z80-tkboard) and sets
+ *        KW_NETSTATE to NETSTATE_CONNECTED, or to NETSTATE_ERROR when that failed.  When the peer closes, it goes
+ *        back to NETSTATE_IDLE; bytes that are still in the RX ring can be read then.
  *     3. 以後は RX/TX リングバッファで生バイトをやり取りする(プロトコル
  *        解釈はしない、素通し)。
  *     4. net.bin が(kill 等で)いなくなった場合の復旧は「もう一度

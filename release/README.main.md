@@ -64,16 +64,17 @@ We develop on Ubuntu 24.04. Every machine needs make, gcc for the host, python3,
 
 | ARCH | To build | To run in a simulator |
 |---|---|---|
-| `z80-z80pack` | [SDCC](https://sdcc.sourceforge.net/) 4.5.0 | `cpmsim` and `receive` from the tizix fork of z80pack |
-| `z80-tkboard` | SDCC 4.5.0 | `z80boardsim` from the same fork |
+| `z80-z80pack` | [SDCC](https://sdcc.sourceforge.net/) 4.5.0 | `cpmsim` and `receive` from [z80pack](https://github.com/udo-munk/z80pack) 1.37 |
+| `z80-tkboard` | SDCC 4.5.0 | `z80boardsim`, our own simulator on z80pack's Z80 core (not published yet) |
 | `esp32-wroom-32e` | Espressif's `xtensa-esp32-elf-gcc` and `esptool`. WiFi also needs Espressif's WiFi binaries and lwIP 2.2.0; without them it builds without WiFi | Espressif's QEMU, `qemu-system-xtensa` |
 
 The simulators and the WiFi binaries are not in this repository. `./configure` looks for the Z80 tools, says what is missing, and writes only `config.mk`. Run `autoconf` first to create it.
 
 ```sh
+git clone --branch 1.37 https://github.com/udo-munk/z80pack ../z80pack
 autoconf
-./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-z80pack=../z80pack-tizix
-make sims                         # cpmsim, receive and z80boardsim, copied into arch/
+./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-z80pack=../z80pack
+make sims                         # cpmsim and receive, copied into arch/
 make                              # z80-z80pack: kernel, commands and disk images
 make ARCH=z80-tkboard             # boot.rom and sdcard.img in arch/z80-tkboard/
 make ARCH=esp32-wroom-32e         # build/arch/esp32-wroom-32e/obj/flash.bin
@@ -117,6 +118,6 @@ TIZIX_ARCH=z80-tkboard python3 python/test_core.py    # one test on one machine
 
 TK is the project owner and steers the design and the real-hardware work. The code was written with Google Gemini and Anthropic Claude.
 
-tizix uses [FatFs](https://elm-chan.org/fsw/ff/) by ChaN, and its Z80 simulators are forked from [z80pack](https://github.com/udo-munk/z80pack) by Udo Munk.
+tizix uses [FatFs](https://elm-chan.org/fsw/ff/) by ChaN, runs on [z80pack](https://github.com/udo-munk/z80pack) by Udo Munk, and its board simulator uses z80pack's Z80 core.
 
 MIT, see [LICENSE](LICENSE). FatFs (`src/ff*`) has its own 1-clause BSD-style license.

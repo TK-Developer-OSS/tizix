@@ -149,15 +149,12 @@ try:
         check("yes + Ctrl+C", got.count(b"abc") > 5 and got.endswith(b"]# "), repr(got[-60:]))
     if "hostname" in have and (not only or "hostname" in only):
         a = run("hostname"); run("hostname z80a"); b = run("hostname"); run("rm /etc/hostname"); check("hostname", (a, b) == ("tizix", "z80a"), a + b)
-    # NET: cpmsim dials out by itself; the other machines need a modem on the host side (see test_esp_net.py)
+    # NET: python/cpmsim.py is the modem of cpmsim; for the other machines see test_esp_net.py
     if tzpaths.ARCH == "z80-z80pack" and "dig" in have and (not only or "dig" in only):
         srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind(("127.0.0.1", 0)); srv.listen(4)
         threading.Thread(target=dns_server, args=(srv,), daemon=True).start()
         s = "127.0.0.1:%d" % srv.getsockname()[1]
         run("net &")
-        plain = run
-        def run(cmd):                       # the distributed cpmsim cannot hang up: wait until the server has done it
-            time.sleep(2.5); return plain(cmd)
         got = run("dig @%s a.test" % s); check("dig A", got.count("a.test.\t300\tIN\tA\t10.1.2.") == 2, got)
         got = run("dig @%s a.test +short" % s); check("dig +short", got == "10.1.2.3\n10.1.2.4", got)
         got = run("dig @%s a.test TXT +short" % s); check("dig TXT, 200 characters", got == '"' + "0123456789" * 20 + '"', got)
@@ -166,6 +163,9 @@ try:
         got = run("host -t MX a.test " + s); check("host -t MX", got == "a.test. mail is handled by 10 mail.a.test.", got)
         got = run("host 1.2.3.4 " + s); check("host PTR", got == "4.3.2.1.in-addr.arpa. domain name pointer foo.test.", got)
         got = run("nslookup a.test " + s); check("nslookup", "Server:  " + s in got and "Address: 10.1.2.4" in got, got)
+        bad = socket.socket(); bad.bind(("127.0.0.1", 0)); p = bad.getsockname()[1]; bad.close()      # a port nobody listens on
+        got = run("dig @127.0.0.1:%d a.test" % p); check("dig, connection refused", "no connection" in got, got)
+        got = run("dig @%s a.test +short" % s); check("dig after that", got == "10.1.2.3\n10.1.2.4", got)
         got = run("netstat"); check("netstat", got.startswith("Proto"), got)
         got = run("ifconfig"); check("ifconfig", "state: idle" in got, got)
 finally:

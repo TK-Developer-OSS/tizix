@@ -7,7 +7,7 @@ P=$T/.pristine
 case "${1:-z80pack}" in
 z80-z80pack|z80pack)
     echo "== z80pack (cpmsim)   終了: Ctrl+\\  =="; sleep 1
-    cd "$T/arch/z80-z80pack" && PATH=.:$PATH exec ./cpmsim -d disks ;;
+    cd "$T/arch/z80-z80pack" && exec python3 ../../python/cpmsim.py -d disks ;;
 z80-tkboard|z80board)
     # z80boardsim はカレントの sdcard.img を SD カードとして読む
     echo "== z80-tkboard (z80boardsim)   終了: Ctrl+\\  =="; sleep 1

@@ -2,7 +2,7 @@
 
 tizix on a wire-wrapped Z80 board: a Toshiba Z80 at 8MHz, 32KB ROM at 0x0000, 32KB SRAM at 0x8000, an FT245RL USB serial
 module as the console, and an SD card on a bit-banged SPI port.  An ESP-WROOM-02 on the same latch gives WiFi.
-It works on the real board.  The regression tests also run on `z80boardsim`, a simulator from the tizix z80pack fork.
+It works on the real board.  The regression tests also run on `z80boardsim`, our simulator of the board on z80pack's Z80 core.
 This is the board tizix was first written for (see "Why tizix exists" in the top README).
 
 ## Structure
@@ -18,7 +18,7 @@ This is the board tizix was first written for (see "Why tizix exists" in the top
 | Timer | `crt0.s` | A PIC's GP5 output (Timer0, 500us high / 500us low) and the FT245 `~RXF` are diode-ORed onto `INT`.  The ISR reads port 0x10 bit 6 to tell them apart. |
 | WiFi | `espuart.s`, `user/netesp.c` | A bit-banged UART at 9600 8N1 with CTS, on spare bits of the SD latch, to an ESP-WROOM-02 running ESP-AT.  It is linked into the `net` command, not the kernel. |
 | Bring-up monitor | `boot.s` → `make boot` → `monitor.rom` | A stand-alone monitor to check the SPI and UART wiring.  It is not tizix. |
-| Simulator | `z80boardsim` | From the tizix fork of z80pack (`make sims`).  It adds a timer interrupt and a virtual SD card. |
+| Simulator | `z80boardsim` | Our own machine on z80pack's Z80 core, with a timer interrupt and a virtual SD card.  Not published yet; the real board does not need it. |
 
 I/O ports (`include/hw.h`):
 

@@ -15,8 +15,8 @@ It is a simulator only; the real-hardware counterpart is `z80-tkboard`, which sh
 | Disk | `diskio.c` | A FatFs sector (512B) is four 128B sectors on drive I.  `disk_raw_rw()` takes 0 or 1, so `/dev/fda` reaches drive A and `/dev/fdb` the FAT volume on drive I. |
 | FAT volume | `mkfatdisk.sh` → `../common-z80/mkfatdisk.sh` | 8160 sectors of 512B, two sectors a cluster (`-s 2`). |
 | Timer | cpmsim | A 100Hz timer interrupt, the only interrupt source; the ISR goes straight to the shared scheduler. |
-| Network | cpmsim ports 50 / 51 | cpmsim's client socket #1 with ATD dial-on-demand.  The `net &` daemon (`user/net.c`) relays it into a ring buffer for `telnet`, `tzftp` and others. |
-| Simulator | `cpmsim`, `receive` | Built from the tizix fork of z80pack 1.37 (`make sims`); not in this repository. `cpmsim` needs `receive` next to it or on PATH. |
+| Network | cpmsim ports 50 / 51 | cpmsim's client socket #1.  Its other end is a Hayes modem on the PC, `python/cpmsim.py`, which dials for the guest.  The `net &` daemon (`user/net.c`) talks to it, and to `telnet`, `dig` and others through ring buffers. |
+| Simulator | `cpmsim`, `receive` | The original z80pack 1.37, not modified (`make sims` builds them); not in this repository. `cpmsim` needs `receive` next to it or on PATH. |
 
 Memory map (from `src/kmem.h` and `crt0.s`):
 
@@ -45,18 +45,25 @@ Memory map (from `src/kmem.h` and `crt0.s`):
   the CORE and NET [packages](../packages.md).  An old `driveb.dsk` is not used any more; copy files out of it with mtools.
 - **One switch of processes is held back.**  While the kernel is inside FatFs (`fs_busy`), the scheduler stays with the same
   process.  FatFs is not reentrant, and two processes in it at once damaged the disk.
-- **Networking is the simulator's socket.**  cpmsim's ports 50 / 51 dial a TCP host.  The `net` daemon only relays bytes;
-  on `z80-tkboard` the same `net.bin` name is a different daemon that talks ESP-AT, so the clients are unchanged.
-  When a client closes, the daemon writes to port 50, and the cpmsim of the tizix fork hangs up.  An older cpmsim ignores
-  it, and then the next dial works only after the peer has closed the connection: build it again with `make sims`.
+- **The network link is a modem.**  cpmsim's client socket goes to one address, read from a file at the start, and cpmsim
+  stops the CPU when that connection fails or ends.  So `make run` starts cpmsim through `python/cpmsim.py`: it sets up a
+  modem (`at_modem.py`) that never hangs up on cpmsim, writes the file in a temporary directory, and then becomes cpmsim.
+  The guest dials with `ATDT host:port` and hangs up with a pause, `+++`, a pause and `ATH`.
+- **The peer's hangup comes in the data.**  A modem says `NO CARRIER` there.  `net` holds back bytes that could be its
+  beginning for 50ms at most, so commands never see it.  Data with exactly that line in it would end the call.
+- **Up to December 2026 cpmsim was a modified one** that understood `ATD` itself.  It is not needed any more.  The clients
+  did not change, and on `z80-tkboard` the same `net` name is a different daemon that talks ESP-AT.
 
 ## Running it
 
 - Build: `make` (ARCH=z80-z80pack is the default).  SDCC 4.5.0 is needed; Ubuntu's 4.2.0 breaks on `.ifdef`.
-- Run: `make run` boots in cpmsim on this terminal.  Ctrl+\ quits.
+- Simulator: `git clone --branch 1.37 https://github.com/udo-munk/z80pack ../z80pack`, then `make sims Z80PACK_DIR=../z80pack`.
+  Version 1.38 does not work: its helper programs have other names.
+- Run: `make run` boots in cpmsim on this terminal.  Ctrl+\ quits.  `TIZIX_MODEM_LOG=FILE make run` logs the modem.
+  `./cpmsim -d disks` works too, without the network.
 - Docker: in the `tizix` image, the `tizix` command boots this port; `tizix reset` puts the disk images back.
 - Tests: `sh python/run_regress.sh` runs the pty tests on cpmsim (commands, cd/pwd, VFS steps, pipes, `sed`, `dd`,
-  spawn, overlays, extra blocks, `vi`, history, `ls`, kill in pipes, wait/wake, arguments, XMODEM `rx`).
+  spawn, overlays, extra blocks, `vi`, history, `ls`, kill in pipes, wait/wake, arguments, XMODEM `rx`, the modem link).
   It then checks the raw `/dev` reads on the host, the DRIVER size (at most 4096 bytes), the `z80-tkboard` ROM size,
   the tzcc run tests, and the other targets.
 - `sh python/run_regress.sh --clean` makes a fresh FAT disk, then runs `make` too.  `make cleandisk` alone rebuilds

@@ -4,7 +4,8 @@
 #   使い方(tizix のルートで): sh docker/build.sh [z80pack-tizix の場所]
 #     既定は ../z80pack-tizix。docker が無ければ podman を使う。
 #
-#   ビルドコンテキストは docker/ctx/ に組む。フォークは **コミット済みの HEAD** を
+#   ビルドコンテキストは docker/ctx/ に組む。cpmsim は本家 z80pack 1.37 を Dockerfile が取ってくる。
+#   z80pack-tizix から入れるのは z80boardsim(z80-tkboard の試験用)だけで、 **コミット済みの HEAD** を
 #   git archive で固める(作業ツリーの未コミット変更は入らない)。rocket68 は
 #   arch/m68k-mega/rocket68 の手元コピーをそのまま入れる(リポジトリには含まれない)。
 set -e

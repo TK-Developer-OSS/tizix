@@ -14,9 +14,9 @@ FROM tizix AS build
 COPY src.tar /tmp/
 # ビルド用イメージの entrypoint と同じく、シミュレータと rocket68 をツリーへ置いてから make
 RUN mkdir -p /work && tar xf /tmp/src.tar --no-same-owner -C /work && rm /tmp/src.tar && \
-    cd /work && F=/opt/z80pack-tizix && \
+    cd /work && F=/opt/z80pack && \
     cp "$F/cpmsim/cpmsim" "$F/cpmsim/srctools/receive" arch/z80-z80pack/ && \
-    cp "$F/z80boardsim/z80boardsim" arch/z80-tkboard/ && \
+    cp /opt/z80pack-tizix/z80boardsim/z80boardsim arch/z80-tkboard/ && \
     mkdir -p arch/m68k-mega/rocket68 && cp -R /opt/rocket68/. arch/m68k-mega/rocket68/ && \
     make && make ARCH=z80-tkboard && make ARCH=m68k-mega && \
     ls -l arch/z80-z80pack/disks/drivea.dsk arch/z80-z80pack/disks/drivei.dsk arch/z80-tkboard/sdcard.img \
@@ -27,8 +27,8 @@ RUN mkdir -p /work && tar xf /tmp/src.tar --no-same-owner -C /work && rm /tmp/sr
 FROM docker.io/library/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
-# シミュレータは libc だけで動く。要るのは ssh ログイン用の sshd くらい。
-RUN apt-get update && apt-get install -y --no-install-recommends openssh-server && \
+# シミュレータは libc だけで動く。要るのは ssh ログイン用の sshd と、cpmsim のモデム役(python/cpmsim.py)の python3。
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-server python3 && \
     rm -rf /var/lib/apt/lists/* && rm -f /etc/ssh/ssh_host_* && \
     useradd -m -s /bin/bash tizix && echo tizix:tizix | chpasswd
 

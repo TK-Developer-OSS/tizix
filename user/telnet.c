@@ -67,6 +67,7 @@ int main(int argc, char **argv)
         return 1;
     }
     outs("telnet: connected (Ctrl+C to quit)\n");
+    con_raw(1);         /* Ctrl+C is ours: if the shell took it, it would kill us and the line would stay up */
 
     for (;;) {
         if (net_read(&c, 1) == 1)
@@ -93,6 +94,7 @@ int main(int argc, char **argv)
         }
     }
 
+    con_raw(0);
     net_close();
     outs("\ntelnet: closed\n");
     return 0;

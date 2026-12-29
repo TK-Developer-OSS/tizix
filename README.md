@@ -44,7 +44,7 @@ That board is `z80-tkboard` in the table below, and it is still on my desk. The 
 - **A proper shell.** `/bin/sh` is just a normal process that init starts. You get pipes (`A | B`, backed by a 4KB buffer in the kernel), `>` / `<` redirection, quoting, history with the arrow keys (saved in `/root/history`), and `cd` / `pwd`. It runs `/etc/rc` when it starts.
 - **Files.** FAT (via FatFs) with a small VFS on top, plus a `/dev` with `null`, `fda` and `fdb`. You can read and write the raw disks with `dd`.
 - **Commands.** About a hundred of them in `/bin`: a good part of GNU coreutils (`ls cp sort cut tr od md5sum expr` ...), `grep`, `sed`, `vi`, and network tools (`dig host ifconfig netstat telnet`). [docs/commands.md](docs/commands.md) says what each one does. `vi` squeezes into three 4KB blocks thanks to overlays. `rx` pulls files in over XMODEM — handy for updating a board's SD card without pulling it out.
-- **Networking** (`z80-z80pack`, `z80-tkboard`). Start the `net &` daemon and `telnet`, `tzftp`, `dig` and `host` can talk to TCP hosts: through the simulator's socket extension, or through an ESP-WROOM-02 on the board.
+- **Networking** (`z80-z80pack`, `z80-tkboard`). Start the `net &` daemon and `telnet`, `tzftp`, `dig` and `host` can talk to TCP hosts: through a modem that `make run` sets up on the PC, or through an ESP-WROOM-02 on the board.
 - **Command packages.** `arch/packages.mk` sorts the commands into `MINIMAL`, `CORE` (what GNU coreutils has) and `NET` (net-tools, bind-utils and the network clients), and each machine's Makefile picks what fits on its disk. See [docs/packages.md](docs/packages.md).
 - **ESP32** (`esp32-wroom-32e`, `esp32-s3`). A single ESP32 runs the same kernel and commands off its own flash: built-in WiFi (DHCP, TCP, TLS, NTP), an MCP server (`mcpd`, so an AI client such as Claude Code can drive the board; see [docs/esp32-wroom-32e/mcp.md](docs/esp32-wroom-32e/mcp.md)), pins under `/dev/gpio/N` as on the Pico and the mcu/ ports (`echo 1 > /dev/gpio/4`, `ls /dev/gpio`), the board's RGB LED as `/dev/rgb` (`echo 0 255 0 > /dev/rgb`; a WS2812 needs sub-microsecond pulses, so the `esp32d` helper daemon makes them behind the node; see [docs/esp32-wroom-32e/dev-rgb.md](docs/esp32-wroom-32e/dev-rgb.md)), and, for now, commands for the other peripherals (I2C, SPI, ADC, PWM) through `esp32d`. Both chips have two cores: `tzsh -b FILE` keeps a shell script running on the second core, apart from the shell's own `&` jobs. The example scripts are in `/root/tzsh`; `tzsh /root/tzsh/rgb.sh cyan` drives `/dev/rgb` from a script.
 
@@ -182,8 +182,8 @@ We develop on Ubuntu 24.04 (the commands below assume it too).
 
 | ARCH | To build | To run / test in a simulator | To use real hardware |
 |---|---|---|---|
-| `z80-z80pack` | SDCC 4.5.0 (`sdcc`, `sdasz80`, `sdldz80`, `sdar`, `makebin`); tzcc gets built from `tzcc/` | `cpmsim` and `receive` from the z80pack fork | — |
-| `z80-tkboard` | SDCC 4.5.0 (same as above) | `z80boardsim` from the z80pack fork | a ROM writer (32KB kernel ROM), `dd` for the SD card image |
+| `z80-z80pack` | SDCC 4.5.0 (`sdcc`, `sdasz80`, `sdldz80`, `sdar`, `makebin`); tzcc gets built from `tzcc/` | `cpmsim` and `receive` from [z80pack](https://github.com/udo-munk/z80pack) 1.37 | — |
+| `z80-tkboard` | SDCC 4.5.0 (same as above) | `z80boardsim`, our own simulator on z80pack's Z80 core (not published yet) | a ROM writer (32KB kernel ROM), `dd` for the SD card image |
 | `z80-pc8801` | SDCC 4.5.0 (same as above) | [M88](http://retropc.net/cisc/m88/) (a Windows PC-8801 emulator) under Wine + Xvfb, driven by `arch/z80-pc8801/tools/winerun.py`. The emulator and the PC-8801 ROM images aren't in this repo | — (not tried) |
 | `msx` | SDCC 4.5.0 (same as above) | [openMSX](https://openmsx.org/) with the C-BIOS ROMs (`make ARCH=msx run`; the machine file and a stand-in disk ROM are built from `arch/msx/emu/`, no commercial ROM is needed) | a 2DD floppy drive (or a floppy emulator) for `disks/tizix.dsk` — not tried |
 | `z80-trs80` | SDCC 4.5.0 (same as above) | [xtrs](http://www.tim-mann.org/xtrs.html) 4.9d (`make ARCH=z80-trs80 run`; it has the free Model 4P boot ROM built in, no commercial ROM is needed) | a Model 4P with a floppy drive (or a floppy emulator) for `disks/disk4p-0` — not tried |
@@ -201,15 +201,15 @@ We develop on Ubuntu 24.04 (the commands below assume it too).
 
 Two things you'll have to get yourself — they're not in this repo:
 
-- **The z80pack fork**: `cpmsim`, `z80boardsim` and `receive` are built from a tizix-flavored z80pack 1.37. Drop them into `arch/z80-z80pack/` and `arch/z80-tkboard/` (`make sims` does it for you if you ran configure with `--with-z80pack`). Note that `cpmsim` needs `receive` next to it or on your PATH.
+- **[z80pack](https://github.com/udo-munk/z80pack) 1.37** (MIT), the original: `make sims` builds `cpmsim` and `receive` from it and puts them in `arch/z80-z80pack/`. Take version 1.37, not a newer one. `z80boardsim`, the simulator of the homebrew board, is ours and not published yet; you can build `z80-tkboard` without it.
 - **[rocket68](https://github.com/habedi/rocket68)** (MIT): the 68000 CPU core inside m68ksim. Put it in `arch/m68k-mega/rocket68/`.
 
 `./configure` checks all of this and tells you everything that's missing in one go. It only writes `config.mk` (where your tools are) and never touches the Makefiles. If you're working from a git checkout, run `autoconf` first to create `configure`.
 
 ```sh
 ./configure                           # look for tools on PATH
-./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-m68k=/opt/m68k/bin --with-z80pack=../z80pack-tizix
-make sims                             # build cpmsim / z80boardsim from the z80pack fork and put them in arch/
+./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-m68k=/opt/m68k/bin --with-z80pack=../z80pack
+make sims                             # build cpmsim (and z80boardsim, if you have it) and put them in arch/
 ```
 
 ```sh
@@ -241,7 +241,7 @@ sudo mkdir -p /opt/sdcc-4.5.0 && sudo tar xjf sdcc.tar.bz2 -C /opt/sdcc-4.5.0 --
 export PATH=/opt/sdcc-4.5.0/bin:$PATH      # put it on PATH; a symlink in /usr/local/bin won't do (sdcc can't find its headers)
 ```
 
-The simulators come from the z80pack fork: `./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-z80pack=../z80pack-tizix`, then `make sims`.
+The simulator is the original z80pack: `git clone --branch 1.37 https://github.com/udo-munk/z80pack ../z80pack`, then `./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-z80pack=../z80pack` and `make sims`.
 
 **`m68k-mega`: m68k-elf binutils 2.30 + gcc 8.3.0**
 
@@ -345,7 +345,7 @@ docker run --rm -v "$PWD":/tizix tizix make ARCH=z80-tkboard
 docker run --rm -it -v "$PWD":/tizix tizix make run # boot z80pack and play with it
 ```
 
-To build the image yourself (`sh docker/build.sh`) you'll need the z80pack fork and rocket68, since they're not in this repo.
+To build the image yourself (`sh docker/build.sh`) you'll need z80boardsim and rocket68, since they're not in this repo.
 Anything that touches real hardware (dd'ing an SD card, burning ROMs, flashing the Mega) happens on your host, not in the container.
 
 ## Running it
@@ -451,7 +451,7 @@ Each prints `ok` / `FAIL` lines and `0 failure(s)` at the end. A new bytecode in
 tizix stands on the shoulders of others. Big thanks to:
 
 - **[FatFs](https://elm-chan.org/fsw/ff/)** by ChaN — the FAT file system module tizix uses (`src/ff*`).
-- **[z80pack](https://github.com/udo-munk/z80pack)** by Udo Munk — the Z80 simulator (cpmsim) our z80-z80pack / z80-tkboard simulators are forked from.
+- **[z80pack](https://github.com/udo-munk/z80pack)** by Udo Munk — the Z80 simulator (cpmsim) that z80-z80pack runs on, and the Z80 core of our board simulator.
 - **[rocket68](https://github.com/habedi/rocket68)** by Hassan Abedi — the MC68000 CPU core inside m68ksim.
 - **[M88](http://retropc.net/cisc/m88/)** by cisc — the PC-8801 emulator the `z80-pc8801` port is developed and tested on.
 - **j80** (PC-8000 series emulator) by Shigekazu HIRAO (HAL8999) — we used it for our PC-8001 experiments (a ROM boot loader, the PC-8012-02 RAM board).
