@@ -76,6 +76,6 @@ $(DISK): $(OBJDIR)/boot.bin $(OBJDIR)/kernel.bin
 	dd if=$(OBJDIR)/boot.bin   of=$(DISK) bs=128 seek=0 conv=notrunc 2>/dev/null
 	dd if=$(OBJDIR)/kernel.bin of=$(DISK) bs=128 seek=1 conv=notrunc 2>/dev/null
 
-# 実行ターゲット(cpmsim 上で tizix を起動)
+# 実行ターゲット(cpmsim 上で tizix を起動。cpmsim.py が net の相手のモデム役を付ける)
 run: $(DISK) $(FATDSK)
-	./cpmsim -d disks
+	python3 ../../python/cpmsim.py -d disks

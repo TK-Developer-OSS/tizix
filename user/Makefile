@@ -81,7 +81,7 @@ FIXED_SYMS := \
 #   build/arch/z80-z80pack/user/*.bin を直接吐く。ここは sh + 開発スクラッチ + DRIVER のみ。
 CRT0     := crt0cmd
 #   wifi は z80-tkboard 専用(ESP-WROOM-02 へ AT コマンドを 1 行通すだけの小物。
-#   cpmsim の port 50/51 には AT パーサが居ないので z80pack では意味が無い)。
+#   z80pack の先は Hayes モデムで ESP-AT ではないので、z80pack では意味が無い)。
 COMMANDS := hello a b date_dbg rx cp_dbg test1 t2 blk wak ptx prx sh telnet net nettest tzftp atcli ntpdate \
             $(if $(filter z80-tkboard,$(ARCH)),wifi)
 BINS := $(addprefix $(OBJ)/,$(addsuffix .bin,$(COMMANDS)))
@@ -261,7 +261,7 @@ $(OBJ)/telnet.ihx: $(OBJ)/$(CRT0).rel $(OBJ)/telnet.rel $(OBJ)/netcli.rel $(OBJ)
 	$(SDLD) -n -i $@ $(LDBASE) $(FIXED_SYMS) -m -w $(OBJ)/$(CRT0).rel $(OBJ)/telnet.rel $(OBJ)/netcli.rel $(OBJ)/string.rel
 
 # net: 中継デーモン。**arch で実体が違う**(バイナリ名は両方 net.bin):
-#   z80pack  … net.c    cpmsim の port 50/51(ATD dial-on-demand)を叩く
+#   z80pack  … net.c    cpmsim の port 50/51 の先のモデム役(python/cpmsim.py、Hayes)と話す
 #   z80-tkboard … netesp.c + arch/z80-tkboard/espuart.s(#62: SPI → bit-bang UART)
 #               ラッチ 0x80 の bit-bang UART(9600bps + CTS)で ESP-WROOM-02 の純正 ESP-AT を話す
 #   (memory: tzcc-no-preprocessor-branching / date.c と同じ「明示ターゲットで

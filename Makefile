@@ -18,20 +18,24 @@ ARCH ?= z80-z80pack
 all:
 	$(MAKE) -C arch/$(ARCH) ARCH=$(ARCH) all
 
-# cpmsim / z80boardsim を z80pack-tizix フォークから作って arch/ へ置く。
-# フォークの場所は ./configure --with-z80pack=DIR か make sims Z80PACK_DIR=DIR。
-# cpmsim は起動時に補助ポート用の `receive` を ./receive か PATH から exec し、
-# 見つからないとプロセスグループごと SIGQUIT で落ちる(z80pack 1.37 の仕様)。
-# なので receive も cpmsim の隣へ置く(tzcc の runtest のように別の場所から
-# cpmsim を起動する経路は、config.mk が srctools を PATH に足して拾う)。
+# cpmsim and receive: built from the original z80pack 1.37 (git clone --branch 1.37 https://github.com/udo-munk/z80pack)
+#   and put in arch/z80-z80pack.  cpmsim starts `receive` from ./ or PATH, and without it ends with SIGQUIT.
+#   The place: ./configure --with-z80pack=DIR, or make sims Z80PACK_DIR=DIR.
+# z80boardsim: the simulator of the homebrew board, our own machine on z80pack's Z80 core.  It is not in z80pack, so it is
+#   built only when there is a tree with it (--with-z80boardsim=DIR, or make sims Z80BOARDSIM_DIR=DIR).
+Z80BOARDSIM_DIR ?= $(if $(wildcard $(Z80PACK_DIR)/z80boardsim/srcsim),$(Z80PACK_DIR))
 sims:
-	@test -n "$(Z80PACK_DIR)" || { echo "Z80PACK_DIR が未設定(./configure --with-z80pack=DIR か make sims Z80PACK_DIR=DIR)"; exit 1; }
+	@test -n "$(Z80PACK_DIR)" || { echo "Z80PACK_DIR is not set (./configure --with-z80pack=DIR or make sims Z80PACK_DIR=DIR)"; exit 1; }
 	$(MAKE) -C $(Z80PACK_DIR)/cpmsim/srcsim
 	$(MAKE) -C $(Z80PACK_DIR)/cpmsim/srctools receive
 	cp $(Z80PACK_DIR)/cpmsim/cpmsim arch/z80-z80pack/cpmsim
 	cp $(Z80PACK_DIR)/cpmsim/srctools/receive arch/z80-z80pack/receive
-	$(MAKE) -C $(Z80PACK_DIR)/z80boardsim/srcsim
-	cp $(Z80PACK_DIR)/z80boardsim/z80boardsim arch/z80-tkboard/z80boardsim
+ifneq ($(strip $(Z80BOARDSIM_DIR)),)
+	$(MAKE) -C $(Z80BOARDSIM_DIR)/z80boardsim/srcsim
+	cp $(Z80BOARDSIM_DIR)/z80boardsim/z80boardsim arch/z80-tkboard/z80boardsim
+else
+	@echo "z80boardsim: skipped (no tree with it; only the simulator tests of z80-tkboard need it)"
+endif
 
 # 下の「何でも委譲」に Makefile 自身と config.mk を拾わせない。
 Makefile config.mk: ;

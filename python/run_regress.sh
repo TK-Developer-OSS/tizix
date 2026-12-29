@@ -39,7 +39,7 @@ esac
 TESTS="test_cmds_all test_pwd_cd test_vfs_step8 test_vfs_step9 test_vfs_step10 \
        test_5b_pipe test_sed test_dev_dd test_spawn test_ovl test_xblk test_vi \
        test_sh_hist test_ls_format test_pipe_kill test_5a_waitwake test_calli test_args test_rx test_rx_cksum test_kill_blocks test_kill_head \
-       test_core"
+       test_core test_net_modem test_telnet_echo"
 
 rc=0
 echo "=== regression ==="

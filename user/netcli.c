@@ -27,7 +27,9 @@ int net_connect(const char *hostport)
         if ((unsigned)(getticks() - t0) > 500)
             return -1;                  /* net.bin が居ない(~5秒でタイムアウト) */
     }
-    return (NB(KW_NETSTATE) == NETSTATE_CONNECTED) ? 0 : -1;
+    if (NB(KW_NETSTATE) == NETSTATE_CONNECTED) return 0;
+    NB(KW_NETSTATE) = NETSTATE_IDLE;    /* seen: the next connect need not wait until the daemon clears it */
+    return -1;
 }
 
 int net_read(char *buf, int max)

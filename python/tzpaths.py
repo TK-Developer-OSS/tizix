@@ -14,6 +14,7 @@ arch/$ARCH/ 配下へ移動した。各テストスクリプトがパスを直�
 """
 import os
 import subprocess
+import sys
 import time
 
 TIZIX    = os.environ.get("TIZIX_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -25,8 +26,9 @@ DRIVEA    = os.path.join(DISKS_DIR, "drivea.dsk")
 DRIVEB    = os.path.join(DISKS_DIR, "drivei.dsk")      # the FAT volume (cpmsim: drive I)
 
 # cpmsim は ARCH_DIR に置いた実体を、その場を cwd にして "-d disks" で起動する。
+#   cpmsim.py がモデム役(net の相手)を付けてから自分を cpmsim に置き換える(exec)。
 CPMSIM_CWD = ARCH_DIR
-CPMSIM_CMD = ["./cpmsim", "-d", "disks"]
+CPMSIM_CMD = [sys.executable, os.path.join(TIZIX, "python", "cpmsim.py"), "-d", "disks"]
 DRIVEB_SIZE = 4177920
 
 # z80-pc8801: 当面は cpmsim を流用(PC-8801 固有のハードは未実装の骨組み)。

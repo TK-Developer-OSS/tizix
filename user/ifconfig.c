@@ -71,14 +71,14 @@ int main(int argc, char **argv)
     return ask("AT+CIFSR");
 }
 #else
-/* The link is the simulator's client socket: the host does TCP/IP, so there is no address to show. */
+/* The link is a modem on the simulator's client socket: the host does TCP/IP, so there is no address to show. */
 int main(int argc, char **argv)
 {
     unsigned char st;
     (void)argc;
     (void)argv;
 
-    puts("sock0: client socket of the simulator (TCP out; the addresses are the host's)");
+    puts("modem0: Hayes modem on the simulator's client socket (the addresses are the host's)");
     st = NB(KW_NETSTATE);
     if (st == NETSTATE_CONNECTED) puts("       state: connected (see netstat)");
     else puts("       state: idle");

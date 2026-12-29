@@ -65,6 +65,9 @@ class Session:
     """1 クライアント接続 = 1 ESP32 相当。tcp_sock が nullptr でなければ
     AT+CIPSTART 済み(実ソケット保持中)。"""
 
+    DIAL_TIMEOUT = 10                    # seconds for ATDT to connect
+    FAKE_TIME = True                     # answer port 37 here (hayes_dial)
+
     def __init__(self, client_sock, addr):
         self.client = client_sock
         self.addr = addr
@@ -355,7 +358,7 @@ class Session:
             self.send("\r\nNO CARRIER\r\n")
             return
         host, port = m.group(1), int(m.group(2))
-        if port == 37:
+        if port == 37 and self.FAKE_TIME:
             now = int(time.time()) + 2208988800
             self.send("\r\nCONNECT 9600\r\n")
             try:
@@ -372,7 +375,7 @@ class Session:
         self.log(f"ATDT -> connecting to {host}:{port}")
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            s.settimeout(10)
+            s.settimeout(self.DIAL_TIMEOUT)
             s.connect((host, port))
             s.settimeout(None)
         except Exception as e:
