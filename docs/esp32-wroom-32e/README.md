@@ -116,8 +116,9 @@ A slot is one 16KB code block plus one 16KB data block.  `PLAT_NSLOT=6` (slot 0 
 
 ## Running it
 
+- How to get the tools and build, step by step: [Building the released machines](https://tk-developer-oss.github.io/tizix/docs/building.html#esp32).
 - Tools: Espressif's `xtensa-esp32-elf-gcc` (crosstool-NG, GCC 16.1.0), `esptool`, and Espressif's QEMU fork for `run`
-  and the tests.  If your release names the compiler `xtensa-esp-elf-gcc`, add a symlink under the old name.
+  and the tests.
 - WiFi is optional.  The Makefile builds with WiFi when it finds Espressif's WiFi libraries and ESP-IDF headers (from
   Arduino-ESP32 3.3.2) in `~/tools/esp32-wifi-blobs` and lwIP 2.2.0 in `~/tools/lwip-2.2.0`.  Override with `WIFI_BLOBS=` /
   `LWIP_DIR=`, or pass `WIFI=0`.  Neither is in this repository.
