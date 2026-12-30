@@ -99,15 +99,12 @@ fi
 
 dnl ------------------------------------------------------------------
 dnl シミュレータ(任意。無ければビルドは可、run / 回帰は不可)
-dnl   cpmsim は本家の z80pack 1.37 から、z80boardsim はそれを持つツリーから作る(`make sims`)。
+dnl   cpmsim は本家の z80pack 1.37 から、z80boardsim は arch/z80-tkboard/sim と z80pack の Z80 コアから作る(`make sims`)。
 dnl   m68ksim はこのツリーの中で make ARCH=m68k-mega が作る。
 dnl ------------------------------------------------------------------
 AC_ARG_WITH([z80pack],
   [AS_HELP_STRING([--with-z80pack=DIR], [z80pack 1.37 の場所(既定: ../z80pack)])],
   [Z80PACK_DIR=$withval], [Z80PACK_DIR=])
-AC_ARG_WITH([z80boardsim],
-  [AS_HELP_STRING([--with-z80boardsim=DIR], [z80boardsim/ のあるツリーの場所(任意。z80-tkboard の試験用)])],
-  [Z80BOARDSIM_DIR=$withval], [Z80BOARDSIM_DIR=])
 if test -z "$Z80PACK_DIR" && test -d "$srcdir/../z80pack/cpmsim/srcsim"; then
   Z80PACK_DIR=$srcdir/../z80pack
 fi
@@ -119,11 +116,6 @@ else
   AC_MSG_RESULT([no])
   test -n "$Z80PACK_DIR" && tz_warn="$tz_warn$tz_nl  - $Z80PACK_DIR に cpmsim/srcsim か cpmsim/srctools/receive.c が無い(1.38 以降は形が違う。1.37 を使う)"
   Z80PACK_DIR=
-fi
-if test -z "$Z80BOARDSIM_DIR"; then
-  for tz_d in "$Z80PACK_DIR" "$srcdir/../z80pack-tizix"; do
-    if test -z "$Z80BOARDSIM_DIR" && test -d "$tz_d/z80boardsim/srcsim"; then Z80BOARDSIM_DIR=`cd "$tz_d" && pwd`; fi
-  done
 fi
 dnl cpmsim は起動時に `receive`(z80pack の cpmsim/srctools)を ./receive か PATH から
 dnl exec し、無いとプロセスグループごと SIGQUIT で落ちる。srctools を PATH に足す。
@@ -139,11 +131,10 @@ if test -z "$TZ_RECEIVE"; then
 fi
 for tz_s in z80-z80pack/cpmsim z80-tkboard/z80boardsim; do
   if test ! -x "$srcdir/arch/$tz_s"; then
-    case $tz_s in *cpmsim) tz_d=$Z80PACK_DIR; tz_o=--with-z80pack=DIR ;; *) tz_d=$Z80BOARDSIM_DIR; tz_o=--with-z80boardsim=DIR ;; esac
-    if test -n "$tz_d"; then
+    if test -n "$Z80PACK_DIR"; then
       tz_warn="$tz_warn$tz_nl  - arch/$tz_s が無い → configure の後に make sims で作れる"
     else
-      tz_warn="$tz_warn$tz_nl  - arch/$tz_s が無い → ビルドは可、run と回帰は不可($tz_o を指定すれば make sims で作れる)"
+      tz_warn="$tz_warn$tz_nl  - arch/$tz_s が無い → ビルドは可、run と回帰は不可(--with-z80pack=DIR を指定すれば make sims で作れる)"
     fi
   fi
 done
@@ -168,7 +159,6 @@ fi
 AC_SUBST([SDCC_BIN])
 AC_SUBST([M68K_BIN])
 AC_SUBST([Z80PACK_DIR])
-AC_SUBST([Z80BOARDSIM_DIR])
 AC_SUBST([TZ_EXTRA_PATH])
 AC_CONFIG_FILES([config.mk])
 AC_OUTPUT
@@ -176,5 +166,5 @@ AC_OUTPUT
 echo
 echo "config.mk を書いた。次は:"
 echo "    make ARCH=z80-z80pack        (既定。z80-tkboard / m68k-mega も同じ形)"
-test -n "$Z80PACK_DIR" && echo "    make sims                (cpmsim、あれば z80boardsim も作って arch/ へ置く)"
+test -n "$Z80PACK_DIR" && echo "    make sims                (cpmsim と z80boardsim を作って arch/ へ置く)"
 echo "    sh python/run_regress.sh --build"

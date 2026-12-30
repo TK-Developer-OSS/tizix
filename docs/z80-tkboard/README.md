@@ -18,7 +18,7 @@ This is the board tizix was first written for (see "Why tizix exists" in the top
 | Timer | `crt0.s` | A PIC's GP5 output (Timer0, 500us high / 500us low) and the FT245 `~RXF` are diode-ORed onto `INT`.  The ISR reads port 0x10 bit 6 to tell them apart. |
 | WiFi | `espuart.s`, `user/netesp.c` | A bit-banged UART at 9600 8N1 with CTS, on spare bits of the SD latch, to an ESP-WROOM-02 running ESP-AT.  It is linked into the `net` command, not the kernel. |
 | Bring-up monitor | `boot.s` → `make boot` → `monitor.rom` | A stand-alone monitor to check the SPI and UART wiring.  It is not tizix. |
-| Simulator | `z80boardsim` | Our own machine on z80pack's Z80 core, with a timer interrupt and a virtual SD card.  Not published yet; the real board does not need it. |
+| Simulator | `sim/` → `z80boardsim` | Our own machine on the Z80 core of z80pack 1.37, with a timer interrupt, a virtual SD card, and the ESP's UART.  `make sims` builds it.  The real board does not need it. |
 
 I/O ports (`include/hw.h`):
 
@@ -68,8 +68,10 @@ Memory map:
 
 - Build: `make ARCH=z80-tkboard` (SDCC 4.5.0).  Check the `ROM image end ... (free N B)` line; after changing a header such
   as `kmem.h`, `make clean` first.
-- Simulator: `make ARCH=z80-tkboard run` starts `z80boardsim -x` with `kernel.ihx`.  It rebuilds `sdcard.img` only when
+- Simulator: build it once with `git clone --branch 1.37 https://github.com/udo-munk/z80pack ../z80pack` and
+  `make sims Z80PACK_DIR=../z80pack`.  Then `make ARCH=z80-tkboard run` starts `z80boardsim -x` with `kernel.ihx`.  It rebuilds `sdcard.img` only when
   `user/*.c` or the kernel is newer.  Ctrl+\ quits (also `tizix z80-tkboard` in the Docker image).
+  `TZSIM_TRACE=1` writes the last instructions and I/O to `z80boardsim_trace.log` after a crash (`sim/tztrace.h`).
 - Tests: `run_regress.sh` runs `test_cmds_all`, `test_args`, `test_rx`, `test_rx_cksum` and `test_esp_net` on
   `z80boardsim` (`REGRESS_SKIP_Z80BOARD=1` skips them).  Most tests also run with `TIZIX_ARCH=z80-tkboard`.
 - Real board: write `boot.rom` with a ROM writer, and `sdcard.img` to the whole card (`dd ... bs=512`, or Rufus
