@@ -16,7 +16,7 @@ COPY src.tar /tmp/
 RUN mkdir -p /work && tar xf /tmp/src.tar --no-same-owner -C /work && rm /tmp/src.tar && \
     cd /work && F=/opt/z80pack && \
     cp "$F/cpmsim/cpmsim" "$F/cpmsim/srctools/receive" arch/z80-z80pack/ && \
-    cp /opt/z80pack-tizix/z80boardsim/z80boardsim arch/z80-tkboard/ && \
+    cp "$F/z80boardsim" arch/z80-tkboard/ && \
     mkdir -p arch/m68k-mega/rocket68 && cp -R /opt/rocket68/. arch/m68k-mega/rocket68/ && \
     make && make ARCH=z80-tkboard && make ARCH=m68k-mega && \
     ls -l arch/z80-z80pack/disks/drivea.dsk arch/z80-z80pack/disks/drivei.dsk arch/z80-tkboard/sdcard.img \

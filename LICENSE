@@ -23,6 +23,7 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 Third-party components included in this tree keep their own licenses:
   src/ff.c, src/ff.h, src/ffconf.h, src/diskio.h  FatFs (C) ChaN — 1-clause BSD-style license
+  arch/z80-tkboard/sim/  based on z80sim of z80pack (C) Udo Munk — MIT License (arch/z80-tkboard/sim/LICENSE)
 Components NOT included in this tree (used by the simulators / Docker image):
-  z80pack (cpmsim, z80boardsim)  (C) Udo Munk — MIT License
+  z80pack (cpmsim, Z80 core)     (C) Udo Munk — MIT License
   rocket68 (m68ksim CPU core)    (C) Hassan Abedi — MIT License

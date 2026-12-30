@@ -183,7 +183,7 @@ We develop on Ubuntu 24.04 (the commands below assume it too).
 | ARCH | To build | To run / test in a simulator | To use real hardware |
 |---|---|---|---|
 | `z80-z80pack` | SDCC 4.5.0 (`sdcc`, `sdasz80`, `sdldz80`, `sdar`, `makebin`); tzcc gets built from `tzcc/` | `cpmsim` and `receive` from [z80pack](https://github.com/udo-munk/z80pack) 1.37 | — |
-| `z80-tkboard` | SDCC 4.5.0 (same as above) | `z80boardsim`, our own simulator on z80pack's Z80 core (not published yet) | a ROM writer (32KB kernel ROM), `dd` for the SD card image |
+| `z80-tkboard` | SDCC 4.5.0 (same as above) | `z80boardsim`, built from `arch/z80-tkboard/sim/` and the Z80 core of z80pack 1.37 | a ROM writer (32KB kernel ROM), `dd` for the SD card image |
 | `z80-pc8801` | SDCC 4.5.0 (same as above) | [M88](http://retropc.net/cisc/m88/) (a Windows PC-8801 emulator) under Wine + Xvfb, driven by `arch/z80-pc8801/tools/winerun.py`. The emulator and the PC-8801 ROM images aren't in this repo | — (not tried) |
 | `msx` | SDCC 4.5.0 (same as above) | [openMSX](https://openmsx.org/) with the C-BIOS ROMs (`make ARCH=msx run`; the machine file and a stand-in disk ROM are built from `arch/msx/emu/`, no commercial ROM is needed) | a 2DD floppy drive (or a floppy emulator) for `disks/tizix.dsk` — not tried |
 | `z80-trs80` | SDCC 4.5.0 (same as above) | [xtrs](http://www.tim-mann.org/xtrs.html) 4.9d (`make ARCH=z80-trs80 run`; it has the free Model 4P boot ROM built in, no commercial ROM is needed) | a Model 4P with a floppy drive (or a floppy emulator) for `disks/disk4p-0` — not tried |
@@ -201,7 +201,7 @@ We develop on Ubuntu 24.04 (the commands below assume it too).
 
 Two things you'll have to get yourself — they're not in this repo:
 
-- **[z80pack](https://github.com/udo-munk/z80pack) 1.37** (MIT), the original: `make sims` builds `cpmsim` and `receive` from it and puts them in `arch/z80-z80pack/`. Take version 1.37, not a newer one. `z80boardsim`, the simulator of the homebrew board, is ours and not published yet; you can build `z80-tkboard` without it.
+- **[z80pack](https://github.com/udo-munk/z80pack) 1.37** (MIT), the original: `make sims` builds `cpmsim` and `receive` from it and puts them in `arch/z80-z80pack/`. Take version 1.37, not a newer one. `z80boardsim`, the simulator of the homebrew board, is in `arch/z80-tkboard/sim/` and uses z80pack's Z80 core.
 - **[rocket68](https://github.com/habedi/rocket68)** (MIT): the 68000 CPU core inside m68ksim. Put it in `arch/m68k-mega/rocket68/`.
 
 `./configure` checks all of this and tells you everything that's missing in one go. It only writes `config.mk` (where your tools are) and never touches the Makefiles. If you're working from a git checkout, run `autoconf` first to create `configure`.
@@ -209,7 +209,7 @@ Two things you'll have to get yourself — they're not in this repo:
 ```sh
 ./configure                           # look for tools on PATH
 ./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-m68k=/opt/m68k/bin --with-z80pack=../z80pack
-make sims                             # build cpmsim (and z80boardsim, if you have it) and put them in arch/
+make sims                             # build cpmsim and z80boardsim and put them in arch/
 ```
 
 ```sh
@@ -345,7 +345,7 @@ docker run --rm -v "$PWD":/tizix tizix make ARCH=z80-tkboard
 docker run --rm -it -v "$PWD":/tizix tizix make run # boot z80pack and play with it
 ```
 
-To build the image yourself (`sh docker/build.sh`) you'll need z80boardsim and rocket68, since they're not in this repo.
+To build the image yourself (`sh docker/build.sh`) you'll need rocket68, since it's not in this repo.
 Anything that touches real hardware (dd'ing an SD card, burning ROMs, flashing the Mega) happens on your host, not in the container.
 
 ## Running it

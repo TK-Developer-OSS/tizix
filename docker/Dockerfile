@@ -10,8 +10,7 @@
 #
 #   固定しているもの(版ずれで苦しんだので、全部ハッシュで止める):
 #     SDCC 4.5.0(公式バイナリ配布物)/ binutils 2.30 + gcc 8.3.0(m68k-elf)/
-#     z80pack 1.37(本家、cpmsim)/ z80boardsim(z80pack-tizix、build.sh が固定コミットを git archive で渡す)/
-#     rocket68(同梱コピー)
+#     z80pack 1.37(本家)/ z80boardsim(arch/z80-tkboard/sim)/ rocket68(同梱コピー)
 
 # ---------------------------------------------------------------- builder
 FROM docker.io/library/ubuntu:24.04 AS builder
@@ -67,9 +66,10 @@ RUN curl -sSL -o z80pack.tar.gz https://github.com/udo-munk/z80pack/archive/refs
     test -x /opt/z80pack/cpmsim/cpmsim && test -x /opt/z80pack/cpmsim/srctools/receive
 
 # ---- z80boardsim: the simulator of the homebrew board (z80-tkboard)
-COPY z80pack-tizix.tar /build/
-RUN tar xf z80pack-tizix.tar --no-same-owner -C /opt && rm z80pack-tizix.tar && \
-    make -C /opt/z80pack-tizix/z80boardsim/srcsim && ls -l /opt/z80pack-tizix/z80boardsim/z80boardsim
+COPY sim.tar /build/
+RUN mkdir -p /opt/z80boardsim/arch/z80-tkboard/sim && tar xf sim.tar --no-same-owner -C /opt/z80boardsim/arch/z80-tkboard/sim && \
+    rm sim.tar && make -C /opt/z80boardsim/arch/z80-tkboard/sim Z80PACK_DIR=/opt/z80pack && \
+    mv /opt/z80boardsim/arch/z80-tkboard/z80boardsim /opt/z80pack/ && rm -rf /opt/z80boardsim
 
 # ---- rocket68(m68ksim の CPU コア。MIT、github.com/habedi/rocket68 の手元コピー)
 COPY rocket68.tar /build/
@@ -105,9 +105,7 @@ RUN chmod +x /usr/local/bin/tizix-entry
 ENV PATH=/opt/sdcc/bin:/opt/m68k/bin:/opt/z80pack/cpmsim/srctools:$PATH \
     MTOOLS_SKIP_CHECK=1
 
-ARG FORK_REV=unknown
-LABEL org.opencontainers.image.title="tizix build/regress" \
-      tizix.z80pack-tizix.rev="$FORK_REV"
+LABEL org.opencontainers.image.title="tizix build/regress"
 
 WORKDIR /tizix
 ENTRYPOINT ["/usr/local/bin/tizix-entry"]

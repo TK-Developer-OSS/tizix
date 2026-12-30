@@ -21,21 +21,14 @@ all:
 # cpmsim and receive: built from the original z80pack 1.37 (git clone --branch 1.37 https://github.com/udo-munk/z80pack)
 #   and put in arch/z80-z80pack.  cpmsim starts `receive` from ./ or PATH, and without it ends with SIGQUIT.
 #   The place: ./configure --with-z80pack=DIR, or make sims Z80PACK_DIR=DIR.
-# z80boardsim: the simulator of the homebrew board, our own machine on z80pack's Z80 core.  It is not in z80pack, so it is
-#   built only when there is a tree with it (--with-z80boardsim=DIR, or make sims Z80BOARDSIM_DIR=DIR).
-Z80BOARDSIM_DIR ?= $(if $(wildcard $(Z80PACK_DIR)/z80boardsim/srcsim),$(Z80PACK_DIR))
+# z80boardsim: the simulator of the homebrew board.  Its source is arch/z80-tkboard/sim; the Z80 core comes from z80pack.
 sims:
 	@test -n "$(Z80PACK_DIR)" || { echo "Z80PACK_DIR is not set (./configure --with-z80pack=DIR or make sims Z80PACK_DIR=DIR)"; exit 1; }
 	$(MAKE) -C $(Z80PACK_DIR)/cpmsim/srcsim
 	$(MAKE) -C $(Z80PACK_DIR)/cpmsim/srctools receive
 	cp $(Z80PACK_DIR)/cpmsim/cpmsim arch/z80-z80pack/cpmsim
 	cp $(Z80PACK_DIR)/cpmsim/srctools/receive arch/z80-z80pack/receive
-ifneq ($(strip $(Z80BOARDSIM_DIR)),)
-	$(MAKE) -C $(Z80BOARDSIM_DIR)/z80boardsim/srcsim
-	cp $(Z80BOARDSIM_DIR)/z80boardsim/z80boardsim arch/z80-tkboard/z80boardsim
-else
-	@echo "z80boardsim: skipped (no tree with it; only the simulator tests of z80-tkboard need it)"
-endif
+	$(MAKE) -C arch/z80-tkboard/sim Z80PACK_DIR=$(abspath $(Z80PACK_DIR))
 
 # 下の「何でも委譲」に Makefile 自身と config.mk を拾わせない。
 Makefile config.mk: ;

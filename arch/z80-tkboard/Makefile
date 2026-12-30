@@ -100,7 +100,7 @@ $(OBJDIR)/boot.rel: boot.s
 # 実行ターゲット(z80boardsim 上で tizix を起動。他アーキ(z80-z80pack/cpmsim,
 # m68k-mega/m68ksim, x86-ia16/QEMU)の run と同じ「即インタラクティブに
 # 入れる」体験に揃える。実機には無いタイマ割り込みを z80boardsim が
-# 補って動かしている(z80boardsim/srcsim/iosim.c 参照)。
+# 補って動かしている(sim/iosim.c 参照)。
 # boot.rom は raw バイナリで -x が読める形式ではないため、-x には
 # Intel-HEX である $(OBJDIR)/kernel.ihx をそのまま渡す。
 #
