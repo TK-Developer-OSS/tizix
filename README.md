@@ -222,6 +222,8 @@ make -C arch/x86-i386-unreal -f Makefile.tz OBJ=obj/tz IMG=disk/floppy_tz.img   
 
 ### Hint: installing the build tools
 
+For the released machines, [Building the released machines](https://tk-developer-oss.github.io/tizix/docs/building.html) has the full steps, the ESP32's WiFi libraries included.
+
 How we set each target up. The table above says *what* is needed; this is *how*. Paths are only examples — `./configure` takes `--with-sdcc=` / `--with-m68k=` and writes them to `config.mk`, so anywhere on disk works.
 
 **Common (every target)**

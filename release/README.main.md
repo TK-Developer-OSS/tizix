@@ -62,7 +62,7 @@ make ARCH=z80-tkboard PACKAGES="MINIMAL CORE"
 
 ## Building
 
-We develop on Ubuntu 24.04. Every machine needs make, gcc for the host, python3, mtools and dosfstools.
+**[Building the released machines](https://tk-developer-oss.github.io/tizix/docs/building.html) has the steps for each machine, from getting the tools to writing the board.** This is a summary. We develop on Ubuntu 24.04. Every machine needs make, gcc for the host, python3, mtools and dosfstools.
 
 | ARCH | To build | To run in a simulator |
 |---|---|---|
@@ -76,7 +76,7 @@ We develop on Ubuntu 24.04. Every machine needs make, gcc for the host, python3,
 | `rv32-fpga-papiliolx6` | `riscv64-unknown-elf-gcc`. For the bitstream: [NEORV32](https://github.com/stnolting/neorv32), GHDL and ISE 14.7 | GHDL and Verilator, with NEORV32 |
 | `avr-uno` | avr-gcc and avr-libc; avrdude to write it | none in this repository |
 
-z80pack, rocket68, NEORV32, QEMU, the Pico SDK and the WiFi binaries are not in this repository. `./configure` looks for the Z80 tools, says what is missing, and writes only `config.mk`. Run `autoconf` first to create it.
+z80pack, rocket68, NEORV32, QEMU, the Pico SDK and the WiFi binaries are not in this repository. `./configure` is for the Z80 machines: it looks for the tools, says what is missing, and writes only `config.mk`. Run `autoconf` first to create it. For the other machines, put the tools on `PATH` and run `make`.
 
 ```sh
 git clone --branch 1.37 https://github.com/udo-munk/z80pack ../z80pack
@@ -88,6 +88,7 @@ make ARCH=z80-tkboard             # boot.rom and sdcard.img in arch/z80-tkboard/
 make ARCH=esp32-wroom-32e         # build/arch/esp32-wroom-32e/obj/flash.bin
 make ARCH=esp32-s3                # build/arch/esp32-s3/obj/flash.bin
 make ARCH=m68k-mega               # rom.h for the Mega's sketch, and build/arch/m68k-mega/obj/disk.img
+make -C tzcc                      # the two PC ports need our compiler first
 make ARCH=x86-ia16                # arch/x86-ia16/disk/floppy_tz.img
 make -C arch/x86-i386-unreal -f Makefile.tz OBJ=obj/tz IMG=disk/floppy_tz.img
 make ARCH=rpi-pico                # kernel.uf2 and arch/rpi-pico/sdcard.img

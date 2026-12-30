@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building tizix</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #222; --box: #f2f2f2; --line: #ccc; --link: #0b57b0; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #ddd; --box: #252525; --line: #444; --link: #8ab8f5; } }
+  body { font-family: sans-serif; line-height: 1.55; max-width: 960px; margin: 0 auto; padding: 0 16px 48px; background: var(--bg); color: var(--fg); }
+  h1 { font-size: 1.5em; }
+  h2 { font-size: 1.25em; margin-top: 2em; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.05em; margin-top: 1.5em; }
+  a { color: var(--link); }
+  code { background: var(--box); padding: 0 3px; }
+  pre { background: var(--box); padding: 10px 12px; overflow-x: auto; font-size: 0.88em; line-height: 1.45; }
+  pre code { padding: 0; }
+  .t { overflow-x: auto; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+<p><a href="https://github.com/TK-Developer-OSS/tizix/tree/main">tizix on GitHub</a></p>
+<h1 id="building-the-released-machines">Building the released machines</h1>
+<p>How to get the tools and build each machine of the release, from nothing.  The commands are for Ubuntu 24.04 on x86_64.
+Run them from the top of the source tree unless they <code>cd</code> elsewhere.  Paths such as <code>~/tools</code> are only what we use.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>ARCH</th>
+<th>Section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>esp32-wroom-32e</code>, <code>esp32-s3</code></td>
+<td><a href="#esp32">ESP32</a></td>
+</tr>
+<tr>
+<td><code>z80-z80pack</code>, <code>z80-tkboard</code></td>
+<td><a href="#z80">Z80</a></td>
+</tr>
+<tr>
+<td><code>m68k-mega</code></td>
+<td><a href="#mc68000">MC68000</a></td>
+</tr>
+<tr>
+<td><code>x86-ia16</code>, <code>x86-i386-unreal</code></td>
+<td><a href="#pc">PC</a></td>
+</tr>
+<tr>
+<td><code>rpi-pico</code></td>
+<td><a href="#raspberry-pi-pico-w">Raspberry Pi Pico W</a></td>
+</tr>
+<tr>
+<td><code>rv32-fpga-papiliolx6</code></td>
+<td><a href="#risc-v-on-an-fpga">RISC-V on an FPGA</a></td>
+</tr>
+<tr>
+<td><code>avr-uno</code></td>
+<td><a href="#arduino-uno">Arduino Uno</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="every-machine">Every machine</h2>
+<pre><code class="language-sh">sudo apt install build-essential git curl unzip python3 python3-venv mtools dosfstools
+git clone --branch main https://github.com/TK-Developer-OSS/tizix
+cd tizix
+</code></pre>
+<p><code>./configure</code> is for the Z80 machines, and it stops when SDCC is missing.  For the others, put the tools on <code>PATH</code> and run <code>make</code>.</p>
+<h2 id="esp32">ESP32</h2>
+<h3 id="1-the-compiler-esptool-and-qemu">1. The compiler, esptool and QEMU</h3>
+<p>One archive has the compilers of both chips.  QEMU is Espressif's own version, and you only need it to run tizix without a board.</p>
+<pre><code class="language-sh">mkdir -p ~/tools &amp;&amp; cd ~/tools
+curl -LO https://github.com/espressif/crosstool-NG/releases/download/esp-16.1.0_20260609/xtensa-esp-elf-16.1.0_20260609-x86_64-linux-gnu.tar.xz
+curl -LO https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20260417/qemu-xtensa-softmmu-esp_develop_9.2.2_20260417-x86_64-linux-gnu.tar.xz
+tar xf xtensa-esp-elf-16.1.0_20260609-x86_64-linux-gnu.tar.xz        # ~/tools/xtensa-esp-elf
+tar xf qemu-xtensa-softmmu-esp_develop_9.2.2_20260417-x86_64-linux-gnu.tar.xz    # ~/tools/qemu
+python3 -m venv ~/tools/esptool
+~/tools/esptool/bin/pip install esptool
+export PATH=$HOME/tools/xtensa-esp-elf/bin:$HOME/tools/qemu/bin:$HOME/tools/esptool/bin:$PATH
+</code></pre>
+<p>Check them:</p>
+<pre><code class="language-sh">xtensa-esp32-elf-gcc --version       # 16.1.0
+xtensa-esp32s3-elf-gcc --version
+esptool version                      # 5 or later
+qemu-system-xtensa --version
+</code></pre>
+<h3 id="2-build-without-wifi">2. Build without WiFi</h3>
+<pre><code class="language-sh">cd tizix                             # the source tree
+make ARCH=esp32-wroom-32e            # build/arch/esp32-wroom-32e/obj/flash.bin, 4MB
+make ARCH=esp32-s3                   # build/arch/esp32-s3/obj/flash.bin, 4MB
+</code></pre>
+<p>Try it in QEMU (Ctrl-A x to quit):</p>
+<pre><code class="language-sh">make ARCH=esp32-wroom-32e run
+make ARCH=esp32-s3 run
+</code></pre>
+<h3 id="3-build-with-wifi">3. Build with WiFi</h3>
+<p>WiFi needs Espressif's prebuilt libraries and headers, from Arduino-ESP32 3.3.2, and lwIP 2.2.0.  They are not in this repository.
+The Makefile looks for them in these places and turns WiFi on when it finds them:</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Libraries for the ESP32</td>
+<td><code>~/tools/esp32-wifi-blobs</code> (<code>WIFI_BLOBS=</code> for another place)</td>
+</tr>
+<tr>
+<td>Libraries for the ESP32-S3</td>
+<td><code>~/tools/esp32s3-wifi-blobs</code> (<code>WIFI_BLOBS=</code>)</td>
+</tr>
+<tr>
+<td>lwIP 2.2.0</td>
+<td><code>~/tools/lwip-2.2.0</code> (<code>LWIP_DIR=</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-sh">cd ~/tools
+curl -LO https://github.com/espressif/arduino-esp32/releases/download/3.3.2/esp32-3.3.2-libs.tar.xz     # 239MB
+curl -LO https://download.savannah.nongnu.org/releases/lwip/lwip-2.2.0.zip
+unzip -q lwip-2.2.0.zip
+L=esp32-arduino-libs
+tar xf esp32-3.3.2-libs.tar.xz $L/esp32/{lib,include,ld,dio_qspi} $L/esp32s3/{lib,include,ld,dio_qspi}
+
+# ESP32-S3: as it is
+mv $L/esp32s3 esp32s3-wifi-blobs
+
+# ESP32: two libraries and the configuration go where the Makefile looks for them
+mv $L/esp32 esp32-wifi-blobs
+cd esp32-wifi-blobs
+cp ld/libphy.a ld/librtc.a lib/
+mkdir config
+cp dio_qspi/include/sdkconfig.h config/
+</code></pre>
+<p>(The braces need bash.)  Then clean and build again; without <code>clean</code>, objects from the build without WiFi would stay:</p>
+<pre><code class="language-sh">cd tizix                             # the source tree
+make ARCH=esp32-wroom-32e clean
+make ARCH=esp32-wroom-32e            # flash.bin, 4MB
+make ARCH=esp32-s3 clean
+make ARCH=esp32-s3                   # flash.bin, 8MB: the board needs 8MB of flash
+</code></pre>
+<p><code>WIFI=0</code> leaves WiFi out even when the libraries are there.  Use it for QEMU, which has no WiFi.</p>
+<h3 id="4-write-it-to-the-board">4. Write it to the board</h3>
+<p>Connect the board by USB.  It is usually <code>/dev/ttyUSB0</code> or <code>/dev/ttyACM0</code>, and your user must be in the group <code>dialout</code>.
+On the ESP32-S3, use the USB port marked "UART".  This erases what was on the flash, the disk of an older tizix included.</p>
+<pre><code class="language-sh">esptool --chip esp32   -p /dev/ttyUSB0 write-flash 0x0 build/arch/esp32-wroom-32e/obj/flash.bin
+make ARCH=esp32-s3 flash PORT=/dev/ttyUSB0
+</code></pre>
+<p>The console is the same port at 115200 bps:</p>
+<pre><code class="language-sh">sudo apt install picocom
+picocom -b 115200 /dev/ttyUSB0       # Ctrl-A Ctrl-X to quit
+</code></pre>
+<p>Press the board's reset button, and the shell prompt <code>[/root]#</code> appears.</p>
+<h3 id="5-join-a-wifi-network">5. Join a WiFi network</h3>
+<p>Write <code>/etc/wifi</code> on the board, then press reset.  The password is stored as plain text on the flash.</p>
+<pre><code class="language-sh">echo ssid=YOUR_NETWORK &gt; /etc/wifi
+echo psk=YOUR_PASSWORD &gt;&gt; /etc/wifi
+</code></pre>
+<p>The other keys (a fixed address, DNS, NTP) are in <a href="https://github.com/TK-Developer-OSS/tizix/blob/main/docs/esp32-wroom-32e/README.md#running-it">esp32-wroom-32e</a>.</p>
+<h2 id="z80">Z80</h2>
+<p>Use the official SDCC 4.5.0.  Ubuntu's package is 4.2.0, and the build breaks with it.</p>
+<pre><code class="language-sh">sudo apt install autoconf
+curl -L -o sdcc.tar.bz2 https://sourceforge.net/projects/sdcc/files/sdcc-linux-amd64/4.5.0/sdcc-4.5.0-amd64-unknown-linux2.5.tar.bz2/download
+sudo mkdir -p /opt/sdcc-4.5.0
+sudo tar xjf sdcc.tar.bz2 -C /opt/sdcc-4.5.0 --strip-components=1
+
+git clone --branch 1.37 https://github.com/udo-munk/z80pack ../z80pack      # for the simulators; not a newer version
+autoconf
+./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-z80pack=../z80pack
+make sims                            # cpmsim, receive and z80boardsim, put in arch/
+
+make                                 # z80-z80pack
+make run                             # cpmsim, Ctrl-\ to quit
+make ARCH=z80-tkboard                # arch/z80-tkboard/boot.rom (32KB) and sdcard.img (4MB)
+make ARCH=z80-tkboard run            # z80boardsim, Ctrl-\ to quit
+</code></pre>
+<h2 id="mc68000">MC68000</h2>
+<p>No package has this compiler, so build it: binutils 2.30 and gcc 8.3.0, with gcc-11.</p>
+<pre><code class="language-sh">sudo apt install gcc-11 g++-11 bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev
+mkdir -p ~/src &amp;&amp; cd ~/src
+curl -LO https://ftp.gnu.org/gnu/binutils/binutils-2.30.tar.gz
+curl -LO https://ftp.gnu.org/gnu/gcc/gcc-8.3.0/gcc-8.3.0.tar.gz
+tar xf binutils-2.30.tar.gz
+tar xf gcc-8.3.0.tar.gz
+
+mkdir build-binutils &amp;&amp; cd build-binutils
+CC=gcc-11 CXX=g++-11 ../binutils-2.30/configure --target=m68k-elf --prefix=/opt/m68k --disable-nls --disable-werror
+make -j&quot;$(nproc)&quot; &amp;&amp; sudo make install
+export PATH=/opt/m68k/bin:$PATH
+
+mkdir ../build-gcc &amp;&amp; cd ../build-gcc
+CC=gcc-11 CXX=g++-11 ../gcc-8.3.0/configure --target=m68k-elf --prefix=/opt/m68k --disable-nls --disable-threads \
+    --disable-shared --disable-libssp --enable-languages=c --without-headers --with-newlib --disable-werror
+make -j&quot;$(nproc)&quot; all-gcc all-target-libgcc
+sudo make install-gcc install-target-libgcc
+</code></pre>
+<p>The simulator needs the CPU core of <a href="https://github.com/habedi/rocket68">rocket68</a>, and the build stops without it:</p>
+<pre><code class="language-sh">cd tizix                             # the source tree
+git clone --branch v0.4.0 https://github.com/habedi/rocket68 arch/m68k-mega/rocket68
+make ARCH=m68k-mega                  # arch/m68k-mega/rom.h and build/arch/m68k-mega/obj/disk.img
+make ARCH=m68k-mega run              # Ctrl-] to quit
+</code></pre>
+<p><code>rom.h</code> goes into the Arduino sketch that drives the real 68000: see <a href="https://github.com/TK-Developer-OSS/tizix/blob/main/docs/m68k-mega/README.md">m68k-mega</a>.</p>
+<h2 id="pc">PC</h2>
+<p>ia16-elf-gcc comes from its author's package archive.  The kernel is compiled by tzcc, which is in this tree and has to be built first.</p>
+<pre><code class="language-sh">sudo add-apt-repository ppa:tkchia/build-ia16
+sudo apt install gcc-ia16-elf qemu-system-x86
+make -C tzcc                         # once
+
+make ARCH=x86-ia16                   # arch/x86-ia16/disk/floppy_tz.img
+make ARCH=x86-ia16 run               # QEMU, Ctrl-] to quit
+make -C arch/x86-i386-unreal -f Makefile.tz OBJ=obj/tz IMG=disk/floppy_tz.img
+</code></pre>
+<h2 id="raspberry-pi-pico-w">Raspberry Pi Pico W</h2>
+<pre><code class="language-sh">sudo apt install cmake gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+git clone --branch 2.3.1 --recurse-submodules https://github.com/raspberrypi/pico-sdk ~/tools/pico-sdk
+export PICO_SDK_PATH=$HOME/tools/pico-sdk
+make ARCH=rpi-pico                   # kernel.uf2 and arch/rpi-pico/sdcard.img
+</code></pre>
+<p><code>PICO_SDK_PATH</code> has to be set.  The submodules are needed too: USB, WiFi and lwIP are in them.</p>
+<h2 id="risc-v-on-an-fpga">RISC-V on an FPGA</h2>
+<pre><code class="language-sh">sudo apt install gcc-riscv64-unknown-elf
+make ARCH=rv32-fpga-papiliolx6 CLK_HZ=64000000 OBJ=../../build/arch/rv32-fpga-papiliolx6/obj-64mhz     # for the board
+make ARCH=rv32-fpga-papiliolx6       # for the simulation at 10MHz
+</code></pre>
+<p>The bitstream needs NEORV32, GHDL and ISE 14.7: see <a href="https://github.com/TK-Developer-OSS/tizix/blob/main/docs/rv32-fpga-papiliolx6/README.md#running-it">rv32-fpga-papiliolx6</a>.</p>
+<h2 id="arduino-uno">Arduino Uno</h2>
+<pre><code class="language-sh">sudo apt install gcc-avr avr-libc avrdude picocom
+make ARCH=avr-uno                    # mcu/avr-uno/build/mcu.hex
+make ARCH=avr-uno flash PORT=/dev/ttyACM0
+make ARCH=avr-uno run                # writes it again and opens the console
+</code></pre>
+<h2 id="when-it-does-not-build">When it does not build</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mkfs.fat: not found</code></td>
+<td>dosfstools is missing, or <code>/usr/sbin</code> is not on <code>PATH</code></td>
+</tr>
+<tr>
+<td><code>No rule to make target 'obj/tz/kmain.tz.s'</code></td>
+<td>tzcc has not been built: <code>make -C tzcc</code></td>
+</tr>
+<tr>
+<td><code>configure: error</code> about sdcc 4.5.0</td>
+<td>Only the Z80 machines need <code>./configure</code></td>
+</tr>
+<tr>
+<td>The ESP32 build works but has no WiFi</td>
+<td><code>lib/libnet80211.a</code> is not in the libraries' directory, or <code>make clean</code> was not run after adding it</td>
+</tr>
+</tbody>
+</table></div>
+</body>
+</html>

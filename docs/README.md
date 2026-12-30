@@ -5,6 +5,7 @@ One page per ARCH.  Each page has the same four parts: **Structure** (the parts 
 and **Open issues** (provisional points, known problems, what is not done).  The top [README](../README.md) has the
 overview and the list of targets.  [Commands](commands.md) says what each command does, and
 [Command packages](packages.md) which of them go on which disk.
+[Building the released machines](https://tk-developer-oss.github.io/tizix/docs/building.html) has the steps from getting the tools to writing the board.
 
 ## Z80 and SM83
 

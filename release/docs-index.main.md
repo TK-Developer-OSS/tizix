@@ -15,5 +15,6 @@ The pages are shared with the development tree, so some of them mention machines
 | [rpi-pico](rpi-pico/README.md) | Raspberry Pi Pico W |
 | [rv32-fpga-papiliolx6](rv32-fpga-papiliolx6/README.md) | NEORV32 RISC-V on the Papilio Pro FPGA |
 | [avr-uno](avr-uno/README.md) | Arduino Uno / Nano (tizix-mcu) |
+| [Building the released machines](https://tk-developer-oss.github.io/tizix/docs/building.html) | How to get the tools and build each one, step by step |
 | [Commands](commands.md) | What each command does, with its options and limits |
 | [Command packages](packages.md) | Which commands go on which disk, and how to choose |
