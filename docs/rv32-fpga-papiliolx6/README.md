@@ -4,7 +4,7 @@ tizix on a NEORV32 RISC-V core (RV32IM with Zicsr, M mode only) in the Papilio P
 The board runs at 64MHz from the 32MHz oscillator through a PLL; the simulation runs at 10MHz.
 It runs in simulation (NEORV32 converted to Verilog by GHDL, run on Verilator), where `python3 python/test_rv32_fpga_sim.py` passed 8/8 with no SDRAM protocol errors.
 It also boots on the real Papilio Pro to the shell, through a UART boot loader; 2Mbaud has been checked on the board.
-The kernel side is shared with `rv32-qemu`; only `plat.h`, `console.c` and `kmain.c` differ.  The main README does not list this port yet.
+The kernel side is shared with `rv32-qemu`; only `plat.h`, `console.c` and `kmain.c` differ.
 
 ## Structure
 

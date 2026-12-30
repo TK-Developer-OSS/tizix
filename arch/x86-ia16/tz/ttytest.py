@@ -2,11 +2,11 @@
 """tz/ttytest.py IMAGE - the DRIVER's serial port (task #245). COM1 = the console (pty), COM2 = a unix socket.
 Runs `ttyecho` and checks: READY arrives, a burst is echoed back whole, a second opener is refused, and bytes sent
 while the shell is busy with the file system are not lost."""
-import os, pty, select, socket, subprocess, sys, threading, time
+import os, pty, select, socket, subprocess, sys, tempfile, threading, time
 
 img = sys.argv[1]
-sock = "/tmp/claude-1000/-home-tk-tizix-test/2afc9c6e-c2ca-46c9-82b3-0e8b549cc627/scratchpad/com2.sock"
-if os.path.exists(sock): os.unlink(sock)
+tmp = tempfile.TemporaryDirectory()
+sock = os.path.join(tmp.name, "com2.sock")
 m, s = pty.openpty()
 p = subprocess.Popen(["qemu-system-i386", "-snapshot", "-drive", f"file={img},format=raw,if=floppy",
     "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",

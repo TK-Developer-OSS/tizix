@@ -8,7 +8,7 @@
 set -eu
 TOP=$(cd "$(dirname "$0")/.." && pwd)
 DIR=$(cd "${1:-$TOP/../main}" && pwd)
-ARCHS="z80-z80pack z80-tkboard esp32-wroom-32e"
+ARCHS="z80-z80pack z80-tkboard esp32-wroom-32e esp32-s3 rpi-pico m68k-mega rv32-fpga-papiliolx6 x86-ia16 x86-i386-unreal avr-uno"
 
 [ "$DIR" != "$TOP" ] || { echo "the release tree is this tree"; exit 1; }
 [ "$(git -C "$DIR" symbolic-ref --short HEAD)" = main ] || { echo "$DIR is not on the branch main"; exit 1; }
@@ -18,9 +18,8 @@ cd "$TOP"
 A=$(echo $ARCHS | tr ' ' '|')
 {
     git ls-files -co --exclude-standard | while read -r f; do [ -f "$f" ] && echo "$f"; done |
-    grep -E "^(\.gitignore|LICENSE|Makefile|config\.mk\.in|configure\.ac|src/|user/|tzcc/|python/[^/]*$|docs/(packages|commands)\.md$|(arch|docs)/($A)/|arch/common-z80/|arch/[^/]*\.mk$)" |
-    grep -vE '^python/(test_z80_|test_rv32_|_esp_)'
-    echo arch/esp32-s3/cmd/esp32io.h         # arch/esp32-wroom-32e/cmd/esp32io.h includes it for the S3 build
+    grep -E "^(\.gitignore|LICENSE|Makefile|config\.mk\.in|configure\.ac|src/|user/|tzcc/|python/[^/]*$|docs/(packages|commands)\.md$|(arch|docs)/($A)/|arch/common-z80/|mcu/|arch/[^/]*\.mk$)" |
+    grep -vE '^python/(test_z80_|test_rv32_qemu|_esp_)|\.log$'
 } | sort -u > "$LIST"
 tar cf - -T "$LIST" | tar xf - -C "$DIR"
 cp release/README.main.md "$DIR/README.md"
