@@ -2,7 +2,8 @@
 
 tizix on a wire-wrapped Z80 board: a Toshiba Z80 at 8MHz, 32KB ROM at 0x0000, 32KB SRAM at 0x8000, an FT245RL USB serial
 module as the console, and an SD card on a bit-banged SPI port.  An ESP-WROOM-02 on the same latch gives WiFi.
-It works on the real board.  The regression tests also run on `z80boardsim`, our simulator of the board on z80pack's Z80 core.
+It works on the real board.  The regression tests also run on [tzemu](../tzemu.md), our own
+emulator, which has this board.
 This is the board tizix was first written for (see "Why tizix exists" in the top README).
 
 ## Structure
@@ -18,7 +19,7 @@ This is the board tizix was first written for (see "Why tizix exists" in the top
 | Timer | `crt0.s` | A PIC's GP5 output (Timer0, 500us high / 500us low) and the FT245 `~RXF` are diode-ORed onto `INT`.  The ISR reads port 0x10 bit 6 to tell them apart. |
 | WiFi | `espuart.s`, `user/netesp.c` | A bit-banged UART at 9600 8N1 with CTS, on spare bits of the SD latch, to an ESP-WROOM-02 running ESP-AT.  It is linked into the `net` command, not the kernel. |
 | Bring-up monitor | `boot.s` → `make boot` → `monitor.rom` | A stand-alone monitor to check the SPI and UART wiring.  It is not tizix. |
-| Simulator | `sim/` → `z80boardsim` | Our own machine on the Z80 core of z80pack 1.37, with a timer interrupt, a virtual SD card, and the ESP's UART.  `make sims` builds it.  The real board does not need it. |
+| Emulator | [tzemu](../tzemu.md) → `tzemu-system-z80` | The whole board, with the SD card and the ESP.  `make tzemu` builds it.  The real board does not need it. |
 
 I/O ports (`include/hw.h`):
 
@@ -57,7 +58,7 @@ Memory map:
 - **The start-up copies the proven bring-up sequence.**  The FT245 shares USB power with the board, and the PC needs
   seconds to open the port.  Which part of the sequence matters is not known, so it is kept as it was.
 - **SD card addressing.**  CMD58 reads CCS; a standard-capacity card gets block number x 512.  The real board was
-  checked with a 2GB SDSC card.  The simulator's card acts like SDHC with no write busy time, so it cannot test this.
+  checked with a 2GB SDSC card.  tzemu's card has no write busy time, so it cannot test that part.
 - **Errors go straight to the console.**  An SD error message bypasses redirection; written to a file it would call
   FatFs from inside FatFs.
 - **The ESP code obeys the command rules.**  `espuart.s` is hand-written position-independent code (only `jr` / `djnz`,
@@ -68,17 +69,17 @@ Memory map:
 
 - Build: `make ARCH=z80-tkboard` (SDCC 4.5.0).  Check the `ROM image end ... (free N B)` line; after changing a header such
   as `kmem.h`, `make clean` first.
-- Simulator: build it once with `git clone --branch 1.37 https://github.com/udo-munk/z80pack ../z80pack` and
-  `make sims Z80PACK_DIR=../z80pack`.  Then `make ARCH=z80-tkboard run` starts `z80boardsim -x` with `kernel.ihx`.  It rebuilds `sdcard.img` only when
-  `user/*.c` or the kernel is newer.  Ctrl+\ quits (also `tizix z80-tkboard` in the Docker image).
-  `TZSIM_TRACE=1` writes the last instructions and I/O to `z80boardsim_trace.log` after a crash (`sim/tztrace.h`).
+- Emulator: `make tzemu`, once (it is the git submodule `tzemu/`).  Then
+  `make ARCH=z80-tkboard run` boots `boot.rom` and `sdcard.img` in the terminal (Ctrl+A X quits), and `run-gui` in a window.
+  They rebuild `sdcard.img` only when `user/*.c` or the kernel is newer.  More in [tzemu](../tzemu.md).
 - Tests: `run_regress.sh` runs `test_cmds_all`, `test_args`, `test_rx`, `test_rx_cksum` and `test_esp_net` on
-  `z80boardsim` (`REGRESS_SKIP_Z80BOARD=1` skips them).  Most tests also run with `TIZIX_ARCH=z80-tkboard`.
+  tzemu (`REGRESS_SKIP_Z80BOARD=1` skips them).  Most tests also run with `TIZIX_ARCH=z80-tkboard`.
 - Real board: write `boot.rom` with a ROM writer, and `sdcard.img` to the whole card (`dd ... bs=512`, or Rufus
   "DD image").  `make ARCH=z80-tkboard flash` prints these steps.  Check the device name with `lsblk` before `dd`.
 - `rx` (XMODEM) updates files on the card without taking it out.
 - WiFi: `net &` starts the daemon; `wifi` passes AT lines to the ESP (for example to join an access point); then `telnet`,
-  `tzftp`, `ntpdate` work as on `z80-z80pack`.  `test_esp_net` puts `python/at_modem.py` on port 8080 in the ESP's place.
+  `tzftp`, `ntpdate` work as on `z80-z80pack`.  On tzemu the ESP is part of the
+  emulator.
 - After power-on the console shows a countdown and `BOOTING NOW !` before the shell; this gives the PC time to open the
   USB serial port.
 
@@ -92,4 +93,4 @@ Known:
 - The ROM has only a few bytes left; new kernel code usually means moving something out to a command.
 - The receive ring has no full check: a burst of more than 256 bytes overwrites unread bytes.
 - `arch/z80-tkboard/esp/tzesp_at` (firmware for an SPI link to the ESP) and `espspi.s` are left from the SPI version; the
-  board now uses the UART and stock ESP-AT.  The header of `python/test_esp_net.py` still describes the SPI link.
+  board now uses the UART and stock ESP-AT.

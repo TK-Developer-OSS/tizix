@@ -99,7 +99,7 @@ fi
 
 dnl ------------------------------------------------------------------
 dnl シミュレータ(任意。無ければビルドは可、run / 回帰は不可)
-dnl   cpmsim は本家の z80pack 1.37 から、z80boardsim は arch/z80-tkboard/sim と z80pack の Z80 コアから作る(`make sims`)。
+dnl   cpmsim は本家の z80pack 1.37 から作る(`make sims`)。z80-tkboard は自前の tzemu で動かす(`make tzemu`、docs/tzemu.md)。
 dnl   m68ksim はこのツリーの中で make ARCH=m68k-mega が作る。
 dnl ------------------------------------------------------------------
 AC_ARG_WITH([z80pack],
@@ -129,7 +129,7 @@ if test -z "$TZ_RECEIVE"; then
     tz_warn="$tz_warn$tz_nl  - receive(z80pack の cpmsim/srctools)が PATH に無い → cpmsim が起動直後に落ちる"
   fi
 fi
-for tz_s in z80-z80pack/cpmsim z80-tkboard/z80boardsim; do
+for tz_s in z80-z80pack/cpmsim; do
   if test ! -x "$srcdir/arch/$tz_s"; then
     if test -n "$Z80PACK_DIR"; then
       tz_warn="$tz_warn$tz_nl  - arch/$tz_s が無い → configure の後に make sims で作れる"
@@ -138,6 +138,9 @@ for tz_s in z80-z80pack/cpmsim z80-tkboard/z80boardsim; do
     fi
   fi
 done
+if test ! -x "$srcdir/arch/z80-tkboard/tzemu-system-z80"; then
+  tz_warn="$tz_warn$tz_nl  - arch/z80-tkboard/tzemu-system-z80 が無い → make tzemu で作れる(docs/tzemu.md)"
+fi
 
 dnl ------------------------------------------------------------------
 dnl 結果
@@ -166,5 +169,5 @@ AC_OUTPUT
 echo
 echo "config.mk を書いた。次は:"
 echo "    make ARCH=z80-z80pack        (既定。z80-tkboard / m68k-mega も同じ形)"
-test -n "$Z80PACK_DIR" && echo "    make sims                (cpmsim と z80boardsim を作って arch/ へ置く)"
+test -n "$Z80PACK_DIR" && echo "    make sims                (cpmsim と receive を作って arch/ へ置く)"
 echo "    sh python/run_regress.sh --build"

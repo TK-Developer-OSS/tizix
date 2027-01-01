@@ -13,7 +13,7 @@
  *   物理層は user/espuart.h(arch/z80-tkboard/espuart.s)。#62 で SPI(espspi.s +
  *   ESP 側の自作ファーム)から UART(純正 ESP-AT そのまま)へ切り替えた。
  *   ESP-AT の文字列は python/at_modem.py(テストベッド)と同じものなので、
- *   z80boardsim の UART 模擬(ラッチ 0x80 の波形を T ステートで読む)経由で
+ *   tzemu の UART 模擬(ラッチ 0x80 の波形を T ステートで読む)経由で
  *   at_modem.py を相手にそのまま検証できる。
  *
  *   KW_NETCMD の拡張(z80-tkboard のみ): NETCMD_ATCMD
@@ -380,7 +380,6 @@ static void do_connect(struct es *s)
 {
     char host[KW_NETHOST_MAX + 2];
     char cmd[KW_NETHOST_MAX + 28];
-    char num[8];
     char *colon;
     unsigned char i;
 
@@ -397,12 +396,11 @@ static void do_connect(struct es *s)
         return;
     }
     *colon = 0;
-    itoa(atoi(colon + 1), num, 10);
 
     strcpy(cmd, "AT+CIPSTART=\"TCP\",\"");
     strcat(cmd, host);
     strcat(cmd, "\",");
-    strcat(cmd, num);
+    strcat(cmd, colon + 1);     /* as text: atoi/itoa are signed 16-bit, and a port goes up to 65535 */
 
     /* 前の接続の残骸を掃除してから繋ぐ */
     NB(KW_NETRXH) = 0; NB(KW_NETRXT) = 0;

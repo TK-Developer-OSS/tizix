@@ -7,6 +7,8 @@ overview and the list of targets.  [Commands](commands.md) says what each comman
 [Command packages](packages.md) which of them go on which disk.
 [Building the released machines](https://tk-developer-oss.github.io/tizix/docs/building.html) has the steps from getting the tools to writing the board.
 
+[tzemu](tzemu.md) is our own emulator: how to install it, run tizix on it, and use its network and debugger.
+
 ## Z80 and SM83
 
 | ARCH | Target |

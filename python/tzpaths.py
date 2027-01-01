@@ -38,12 +38,13 @@ if ARCH == "z80-pc8801":
     DRIVEB = os.path.join(DISKS_DIR, "driveb.dsk")
     DRIVEB_SIZE = None
 
-# z80-tkboard(#71): z80boardsim は ROM 像ではなく kernel.ihx を -x で受け取り、
-#   SD カードは arch/z80-tkboard/sdcard.img(FAT)。TIZIX_ARCH=z80-tkboard で
-#   既存の pty テスト(test_vi 等)を実機相当の SD/SPI ドライバ経路で回せる。
+# z80-tkboard: tzemu, our emulator of the board (docs/tzemu.md).  It boots the same ROM and SD card images as the real
+#   board, so the pty tests (test_vi ...) go through the real SD/SPI driver.  Ctrl+C goes to the guest (signal=off).
 if ARCH == "z80-tkboard":
     DRIVEB = os.path.join(ARCH_DIR, "sdcard.img")
-    CPMSIM_CMD = ["./z80boardsim", "-x", "../../build/arch/z80-tkboard/obj/kernel.ihx"]
+    CPMSIM_CMD = ["./tzemu-system-z80", "-display", "none", "-monitor", "none", "-bios", "boot.rom",
+                  "-drive", "if=sd,format=raw,file=sdcard.img",
+                  "-chardev", "stdio,id=con,signal=off", "-serial", "chardev:con"]
     DRIVEB_SIZE = None
 
 # m68k-mega: m68ksim(カーネル像 + FAT ディスク)。TIZIX_ARCH=m68k-mega で

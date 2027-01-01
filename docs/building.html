@@ -173,12 +173,13 @@ sudo tar xjf sdcc.tar.bz2 -C /opt/sdcc-4.5.0 --strip-components=1
 git clone --branch 1.37 https://github.com/udo-munk/z80pack ../z80pack      # for the simulators; not a newer version
 autoconf
 ./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-z80pack=../z80pack
-make sims                            # cpmsim, receive and z80boardsim, put in arch/
+make sims                            # cpmsim and receive, put in arch/
+make tzemu                           # tzemu (a git submodule), our emulator of z80-tkboard, put in arch/
 
 make                                 # z80-z80pack
 make run                             # cpmsim, Ctrl-\ to quit
 make ARCH=z80-tkboard                # arch/z80-tkboard/boot.rom (32KB) and sdcard.img (4MB)
-make ARCH=z80-tkboard run            # z80boardsim, Ctrl-\ to quit
+make ARCH=z80-tkboard run            # tzemu, Ctrl-A x to quit; run-gui opens a window
 </code></pre>
 <h2 id="mc68000">MC68000</h2>
 <p>No package has this compiler, so build it: binutils 2.30 and gcc 8.3.0, with gcc-11.</p>

@@ -11,7 +11,7 @@ fi
 F=/opt/z80pack
 [ -x arch/z80-z80pack/cpmsim ]       || cp "$F/cpmsim/cpmsim"           arch/z80-z80pack/cpmsim
 [ -x arch/z80-z80pack/receive ]      || cp "$F/cpmsim/srctools/receive" arch/z80-z80pack/receive
-[ -x arch/z80-tkboard/z80boardsim ] || cp "$F/z80boardsim" arch/z80-tkboard/z80boardsim
+[ -x arch/z80-tkboard/tzemu-system-z80 ] || cp /opt/tzemu/tzemu-system-z80 arch/z80-tkboard/
 # 所有者は引き継がない(cp -a だと rootless podman でホストから消せない uid のファイルが残った)
 [ -d arch/m68k-mega/rocket68/src ] || { mkdir -p arch/m68k-mega/rocket68 && cp -R /opt/rocket68/. arch/m68k-mega/rocket68/; }
 exec "$@"

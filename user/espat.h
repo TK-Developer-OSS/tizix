@@ -12,7 +12,7 @@
  *     「SPI スレーブ(下記フレーミング) ⇔ ESP-AT 互換のコマンド解釈 + TCP」
  *   を担当する。Z80 側が話す言葉は **本物の ESP-AT と同じ文字列** なので、
  *   python/at_modem.py(ESP-AT テストベッド)をそのまま相手にできる
- *   = シミュレータ(z80boardsim)で同じコードを検証できる。
+ *   = シミュレータ(tzemu)で同じコードを検証できる。
  *
  *   ■ フレーミング(ESP8266 HSPI スレーブ = Arduino SPISlave の形)
  *   1 トランザクション = CS Low → CMD(1B) → ADDR(1B, 0 固定)

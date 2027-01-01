@@ -18,6 +18,7 @@ arch/m68k-mega/rocket68/
 arch/m68k-mega/m68ksim
 arch/m68k-mega/rom.h
 arch/z80-tkboard/z80boardsim
+arch/z80-tkboard/tzemu-system-z80
 
 *.asm
 !mcu-low/**/*.asm

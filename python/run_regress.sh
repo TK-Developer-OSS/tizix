@@ -121,11 +121,10 @@ else
     rc=1
 fi
 
-# z80-tkboard(実機の本命)を z80boardsim で。SD / FT245 受信 / ESP(bit-bang UART)の
-# 経路は z80pack には無いので、ここで見る。z80boardsim が無ければ飛ばす。
-# REGRESS_SKIP_Z80BOARD=1 で省略できる(時間短縮用)。
-if [ -x "$TIZIX/arch/z80-tkboard/z80boardsim" ] && [ -z "${REGRESS_SKIP_Z80BOARD:-}" ]; then
-    echo "=== z80-tkboard (z80boardsim) ==="
+# z80-tkboard, the real board, on tzemu (docs/tzemu.md): the SD card, FT245 receive and ESP (bit-banged UART) paths, which
+# z80pack does not have.  Skipped without the emulator (make tzemu) or with REGRESS_SKIP_Z80BOARD=1.
+if [ -x "$TIZIX/arch/z80-tkboard/tzemu-system-z80" ] && [ -z "${REGRESS_SKIP_Z80BOARD:-}" ]; then
+    echo "=== z80-tkboard (tzemu) ==="
     if make -C "$TIZIX/arch/z80-tkboard" > "$LOGDIR/z80board_make.log" 2>&1; then
         for t in test_cmds_all test_args test_rx test_rx_cksum test_core test_esp_net; do
             printf '  %-16s ' "$t"
@@ -142,7 +141,7 @@ if [ -x "$TIZIX/arch/z80-tkboard/z80boardsim" ] && [ -z "${REGRESS_SKIP_Z80BOARD
         rc=1
     fi
 else
-    echo "=== z80-tkboard (z80boardsim) === SKIP: $([ -n "${REGRESS_SKIP_Z80BOARD:-}" ] && echo "REGRESS_SKIP_Z80BOARD が立っている" || echo "arch/z80-tkboard/z80boardsim が無い(make sims)")"
+    echo "=== z80-tkboard (tzemu) === SKIP: $([ -n "${REGRESS_SKIP_Z80BOARD:-}" ] && echo "REGRESS_SKIP_Z80BOARD is set" || echo "no arch/z80-tkboard/tzemu-system-z80 (make tzemu)")"
 fi
 
 # スロット方式(PLAT_FLAT32)のアーキで回すテスト。m68k-mega と esp32-wroom-32e は

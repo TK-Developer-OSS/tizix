@@ -14,21 +14,28 @@ ARCH ?= z80-z80pack
 
 .DEFAULT_GOAL := all
 
-.PHONY: all sims
+.PHONY: all sims tzemu
 all:
 	$(MAKE) -C arch/$(ARCH) ARCH=$(ARCH) all
 
 # cpmsim and receive: built from the original z80pack 1.37 (git clone --branch 1.37 https://github.com/udo-munk/z80pack)
 #   and put in arch/z80-z80pack.  cpmsim starts `receive` from ./ or PATH, and without it ends with SIGQUIT.
 #   The place: ./configure --with-z80pack=DIR, or make sims Z80PACK_DIR=DIR.
-# z80boardsim: the simulator of the homebrew board.  Its source is arch/z80-tkboard/sim; the Z80 core comes from z80pack.
 sims:
 	@test -n "$(Z80PACK_DIR)" || { echo "Z80PACK_DIR is not set (./configure --with-z80pack=DIR or make sims Z80PACK_DIR=DIR)"; exit 1; }
 	$(MAKE) -C $(Z80PACK_DIR)/cpmsim/srcsim
 	$(MAKE) -C $(Z80PACK_DIR)/cpmsim/srctools receive
 	cp $(Z80PACK_DIR)/cpmsim/cpmsim arch/z80-z80pack/cpmsim
 	cp $(Z80PACK_DIR)/cpmsim/srctools/receive arch/z80-z80pack/receive
-	$(MAKE) -C arch/z80-tkboard/sim Z80PACK_DIR=$(abspath $(Z80PACK_DIR))
+
+# tzemu-system-z80: our own emulator of the homebrew board (docs/tzemu.md).  Its source is the git submodule tzemu/.
+#   Built there when setup.sh has not run to its end yet, and put in arch/z80-tkboard.  After an update of the submodule
+#   remove tzemu/work first: setup.sh does not copy its files into a QEMU tree that is already there.
+TZEMU_DIR ?= tzemu
+tzemu:
+	test -f $(TZEMU_DIR)/setup.sh || git submodule update --init tzemu
+	test -x $(TZEMU_DIR)/work/build/tzemu-system-z80 || $(TZEMU_DIR)/setup.sh
+	cp $(TZEMU_DIR)/work/build/tzemu-system-z80 arch/z80-tkboard/tzemu-system-z80
 
 # 下の「何でも委譲」に Makefile 自身と config.mk を拾わせない。
 Makefile config.mk: ;

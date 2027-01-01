@@ -97,30 +97,29 @@ $(OBJDIR)/boot.ihx: $(OBJDIR)/boot.rel $(OBJDIR)/spi.rel $(OBJDIR)/sdcard.rel
 $(OBJDIR)/boot.rel: boot.s
 	$(AS) $(ASFLAGS) -o $@ $<
 
-# 実行ターゲット(z80boardsim 上で tizix を起動。他アーキ(z80-z80pack/cpmsim,
-# m68k-mega/m68ksim, x86-ia16/QEMU)の run と同じ「即インタラクティブに
-# 入れる」体験に揃える。実機には無いタイマ割り込みを z80boardsim が
-# 補って動かしている(sim/iosim.c 参照)。
-# boot.rom は raw バイナリで -x が読める形式ではないため、-x には
-# Intel-HEX である $(OBJDIR)/kernel.ihx をそのまま渡す。
+# run: boot tizix on tzemu-system-z80, our emulator of this board (`make tzemu` in the top directory puts it here;
+# docs/tzemu.md).  In the terminal; Ctrl+A X quits.  run-gui: the same in a window.
 #
-# $(FATDSK) を Make の通常の依存関係経由で要求すると、common-sdcc.mk の
-# user-bins/tzcc-cmds が .PHONY のため、変更が無くても毎回 tzcc 側の全外部
-# コマンド(cat/date/... 約35個)が無条件に再ビルドされ、make run のたびに
-# 数十秒〜分オーダーで待たされる(common-sdcc.mk は z80pack 等の他アーキも
-# 共有するので、そちらは触らずここだけで対処する)。
-# ここでは run 専用に、実際のタイムスタンプを自前でチェックし、ソース
-# (tizix/user/*.c)や kernel.ihx が $(FATDSK) より新しいときだけ
-# $(MAKE) $(FATDSK)(= common-sdcc.mk の通常の再ビルド経路)を呼ぶ。
-run: $(OBJDIR)/kernel.ihx
+# $(FATDSK) is not a prerequisite: its rule builds every command again each time (.PHONY in common-sdcc.mk), which takes
+# tens of seconds.  So look at the time stamps here, and build it only when a command or the kernel is newer.
+TZEMU      ?= ./tzemu-system-z80
+TZEMUFLAGS  = -bios $(DISK) -drive if=sd,format=raw,file=$(FATDSK)
+
+.PHONY: run run-gui fresh-fatdsk
+fresh-fatdsk: $(DISK)
 	@if [ ! -f $(FATDSK) ] \
 	    || [ -n "$$(find $(USERDIR) -name '*.c' -newer $(FATDSK) 2>/dev/null)" ] \
 	    || [ $(OBJDIR)/kernel.ihx -nt $(FATDSK) ]; then \
 		$(MAKE) $(FATDSK); \
 	else \
-		echo "$(FATDSK) は最新(user/*.c・kernel.ihx に変更なし) — tzcc 再ビルドをスキップ"; \
+		echo "$(FATDSK) is up to date"; \
 	fi
-	./z80boardsim -x $(OBJDIR)/kernel.ihx
+
+run: fresh-fatdsk
+	$(TZEMU) -display none -serial mon:stdio $(TZEMUFLAGS)
+
+run-gui: fresh-fatdsk
+	$(TZEMU) -display gtk -serial vc -monitor none $(TZEMUFLAGS)
 
 # 実機転送ガイド(ROM ライター/SD カード書き込み手順の表示のみ)
 flash: $(DISK) $(FATDSK)

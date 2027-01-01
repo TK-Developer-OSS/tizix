@@ -9,9 +9,9 @@ z80-z80pack|z80pack)
     echo "== z80pack (cpmsim)   終了: Ctrl+\\  =="; sleep 1
     cd "$T/arch/z80-z80pack" && exec python3 ../../python/cpmsim.py -d disks ;;
 z80-tkboard|z80board)
-    # z80boardsim はカレントの sdcard.img を SD カードとして読む
-    echo "== z80-tkboard (z80boardsim)   終了: Ctrl+\\  =="; sleep 1
-    cd "$T/arch/z80-tkboard" && exec ./z80boardsim -x ../../build/arch/z80-tkboard/obj/kernel.ihx ;;
+    echo "== z80-tkboard (tzemu)   終了: Ctrl+A のあと X  =="; sleep 1
+    cd "$T/arch/z80-tkboard" && exec ./tzemu-system-z80 -display none -serial mon:stdio \
+        -bios boot.rom -drive if=sd,format=raw,file=sdcard.img ;;
 m68k|m68k-mega)
     echo "== m68k-mega (m68ksim)   終了: Ctrl+]  =="; sleep 1
     cd "$T/arch/m68k-mega" && exec ./m68ksim ../../build/arch/m68k-mega/obj/kernel.bin ../../build/arch/m68k-mega/obj/disk.img ;;

@@ -1,23 +1,13 @@
 #!/usr/bin/env python3
-"""test_esp_net.py - #62 z80-tkboard(ESP-WROOM-02 / SPI bit-bang)の WiFi 経路を
-z80boardsim 上で通しで検証する。
+"""test_esp_net.py - the WiFi path of z80-tkboard, end to end on tzemu.
 
-  構成:
-      tizix (z80boardsim)
-        └ port 0x81 = bit-bang SPI ── iosim.c の ESP スレーブ模擬
-              └ TCP ─→ at_modem.py(ESP-AT テストベッド、:8080)
-                          └ 実 TCP ─→ このスクリプトの待受(:9100)
+  tizix (user/netesp.c) - bit-banged UART on port 0x80 - the ESP8266 inside tzemu - TCP - this script
 
-  実機では「iosim.c の模擬 + at_modem.py」の位置に ESP-WROOM-02
-  (arch/z80-tkboard/esp/tzesp_at)が入る。Z80 側(user/netesp.c)のコードは
-  どちらでも同じ。
+  1. `net &`                   the link to the ESP (AT / ATE0 / AT+UART_CUR / AT+CIPMUX=0)
+  2. `wifi AT+GMR`             an AT command passed through
+  3. `telnet 127.0.0.1 61100`  AT+CIPSTART, +IPD in, AT+CIPSEND out
 
-  検証項目:
-    1. `net &`        … ESP とのリンク確立(AT / ATE0 / AT+CIPMUX=0)
-    2. `wifi AT+GMR`  … NETCMD_ATCMD の AT パススルーと応答の読み出し
-    3. `telnet 127.0.0.1 9100`
-                      … AT+CIPSTART → +IPD 受信 → AT+CIPSEND 送信
-  使い方: python3 python/test_esp_net.py
+usage: python3 python/test_esp_net.py
 """
 import os
 import pty
@@ -28,19 +18,18 @@ import sys
 import threading
 import time
 
-TIZIX = os.environ.get("TIZIX_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-ARCH_DIR = os.path.join(TIZIX, "arch", "z80-tkboard")
-SIM_CMD = ["./z80boardsim", "-x", "../../build/arch/z80-tkboard/obj/kernel.ihx"]
+os.environ["TIZIX_ARCH"] = "z80-tkboard"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tzpaths                                          # noqa: E402
 
-MODEM_PORT = 8080
-TARGET_PORT = 9100
+TARGET_PORT = 61100             # above 32767: a port is not a signed 16-bit number
 PONG = b"PONG-FROM-HOST\n"
 
 got_from_guest = []
 
 
 def target_server(stop):
-    """at_modem が CIPSTART で繋いでくる相手。繋がったら PONG を送り、
+    """tzemu の ESP が CIPSTART で繋いでくる相手。繋がったら PONG を送り、
     以後ゲストから届いたバイト列を got_from_guest へ溜める。"""
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -80,17 +69,8 @@ def main():
     t = threading.Thread(target=target_server, args=(stop,), daemon=True)
     t.start()
 
-    modem = subprocess.Popen(
-        [sys.executable, os.path.join(TIZIX, "python", "at_modem.py"),
-         "--port", str(MODEM_PORT)],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(1.0)
-
-    env = dict(os.environ)
-    env["TZESP_MODEM"] = f"127.0.0.1:{MODEM_PORT}"
-
     master, slave = pty.openpty()
-    proc = subprocess.Popen(SIM_CMD, cwd=ARCH_DIR, env=env,
+    proc = subprocess.Popen(tzpaths.CPMSIM_CMD, cwd=tzpaths.CPMSIM_CWD,
                             stdin=slave, stdout=slave, stderr=slave,
                             close_fds=True)
     os.close(slave)
@@ -127,8 +107,6 @@ def main():
 
     results = {}
     try:
-        # プロンプト "[/root]# " を待つ。b"# " だと z80boardsim の起動バナー
-        # (#### のアスキーアート)に一致し、シェルが立つ前に打ってしまう。
         pump(b"]# ", 40.0)
 
         print("\n--- net & ---")
@@ -138,11 +116,11 @@ def main():
 
         print("\n--- wifi AT+GMR ---")
         os.write(master, b"wifi AT+GMR\r")
-        pump(b"TIZIX-TESTBED", 25.0)
-        results["2. wifi の AT パススルー"] = seen(b"TIZIX-TESTBED")
+        pump(b"(tzemu)", 25.0)
+        results["2. wifi の AT パススルー"] = seen(b"(tzemu)")
 
-        print("\n--- telnet 127.0.0.1 9100 ---")
-        os.write(master, b"telnet 127.0.0.1 9100\r")
+        print(f"\n--- telnet 127.0.0.1 {TARGET_PORT} ---")
+        os.write(master, b"telnet 127.0.0.1 %d\r" % TARGET_PORT)
         pump(b"PONG-FROM-HOST", 40.0)
         results["3. +IPD 受信(PONG)"] = seen(b"PONG-FROM-HOST")
 
@@ -166,10 +144,6 @@ def main():
         except Exception:
             pass
         stop.set()
-        try:
-            modem.terminate()
-        except Exception:
-            pass
 
     print("\n================ 結果 ================")
     allok = True

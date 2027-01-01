@@ -1,0 +1,4 @@
+[submodule "tzemu"]
+	path = tzemu
+	url = https://github.com/TK-Developer-OSS/tzemu.git
+	branch = dev

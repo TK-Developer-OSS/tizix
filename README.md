@@ -44,7 +44,7 @@ That board is `z80-tkboard` in the table below, and it is still on my desk. The 
 - **A proper shell.** `/bin/sh` is just a normal process that init starts. You get pipes (`A | B`, backed by a 4KB buffer in the kernel), `>` / `<` redirection, quoting, history with the arrow keys (saved in `/root/history`), and `cd` / `pwd`. It runs `/etc/rc` when it starts.
 - **Files.** FAT (via FatFs) with a small VFS on top, plus a `/dev` with `null`, `fda` and `fdb`. You can read and write the raw disks with `dd`.
 - **Commands.** About a hundred of them in `/bin`: a good part of GNU coreutils (`ls cp sort cut tr od md5sum expr` ...), `grep`, `sed`, `vi`, and network tools (`dig host ifconfig netstat telnet`). [docs/commands.md](docs/commands.md) says what each one does. `vi` squeezes into three 4KB blocks thanks to overlays. `rx` pulls files in over XMODEM — handy for updating a board's SD card without pulling it out.
-- **Networking** (`z80-z80pack`, `z80-tkboard`). Start the `net &` daemon and `telnet`, `tzftp`, `dig` and `host` can talk to TCP hosts: through a modem that `make run` sets up on the PC, or through an ESP-WROOM-02 on the board.
+- **Networking** (`z80-z80pack`, `z80-tkboard`). Start the `net &` daemon and `telnet`, `tzftp`, `dig` and `host` can talk to TCP hosts: through a modem that `make run` sets up on the PC, or through an ESP-WROOM-02 on the board (tzemu has one built in).
 - **Command packages.** `arch/packages.mk` sorts the commands into `MINIMAL`, `CORE` (what GNU coreutils has) and `NET` (net-tools, bind-utils and the network clients), and each machine's Makefile picks what fits on its disk. See [docs/packages.md](docs/packages.md).
 - **ESP32** (`esp32-wroom-32e`, `esp32-s3`). A single ESP32 runs the same kernel and commands off its own flash: built-in WiFi (DHCP, TCP, TLS, NTP), an MCP server (`mcpd`, so an AI client such as Claude Code can drive the board; see [docs/esp32-wroom-32e/mcp.md](docs/esp32-wroom-32e/mcp.md)), pins under `/dev/gpio/N` as on the Pico and the mcu/ ports (`echo 1 > /dev/gpio/4`, `ls /dev/gpio`), the board's RGB LED as `/dev/rgb` (`echo 0 255 0 > /dev/rgb`; a WS2812 needs sub-microsecond pulses, so the `esp32d` helper daemon makes them behind the node; see [docs/esp32-wroom-32e/dev-rgb.md](docs/esp32-wroom-32e/dev-rgb.md)), and, for now, commands for the other peripherals (I2C, SPI, ADC, PWM) through `esp32d`. Both chips have two cores: `tzsh -b FILE` keeps a shell script running on the second core, apart from the shell's own `&` jobs. The example scripts are in `/root/tzsh`; `tzsh /root/tzsh/rgb.sh cyan` drives `/dev/rgb` from a script.
 
@@ -57,7 +57,7 @@ These ten are the official release: the default target, and every machine that h
 | ARCH | Target | Status |
 |---|---|---|
 | [`z80-z80pack`](docs/z80-z80pack/README.md) | z80pack's cpmsim (Z80, 64KB, a 4MB disk image) | The default. The regression suite runs here |
-| [`z80-tkboard`](docs/z80-tkboard/README.md) | A homebrew Z80 board (32KB ROM + SD card, FT245 USB serial) | Works on the real board. The regression suite also runs on the z80boardsim simulator |
+| [`z80-tkboard`](docs/z80-tkboard/README.md) | A homebrew Z80 board (32KB ROM + SD card, FT245 USB serial) | Works on the real board. The regression suite also runs on [tzemu](docs/tzemu.md), our own emulator |
 | [`esp32-wroom-32e`](docs/esp32-wroom-32e/README.md) | A single ESP32 (ESP32-WROOM-32E, Xtensa LX6, 4MB flash with a FAT16 disk in it) | Boots on the real board: shell, FAT, WiFi, MCP server, GPIO and friends. The regression suite runs on Espressif's QEMU (WiFi is real-hardware only) |
 | [`m68k-mega`](docs/m68k-mega/README.md) | A bare MC68000 with an Arduino Mega2560 driving its bus (1MB SRAM, SD card) | Works on the real board (shell, pipes, background jobs, XMODEM). Simulator: m68ksim |
 | [`x86-ia16`](docs/x86-ia16/README.md) | 16-bit real-mode x86 (8088 or later; PC BIOS), QEMU and real hardware (CGA/VGA text screen + PC/XT or PS/2 keyboard; COM1 too if the machine has one) | Boots from a floppy, a hard disk or an SD card (BIOS INT 13h). The shell, `vi`, pipes and background jobs work. Process slots and 4KB memory blocks are sized from the memory found at boot. Tried on a ThinkPad R40 (USB floppy; that was the earlier kernel built with ia16-gcc, and today's default, built with tzcc, has run only on emulators), and on an IBM PC 5150 (8088, 256KB, CGA, 360KB floppy) emulated by PCjs in the browser. The regression suite runs on QEMU (floppy and IDE-disk boot) |
@@ -97,6 +97,10 @@ These are only in this branch, `dev`. They work as far as the status says, and m
 Each ARCH links to its page under [docs/](docs/README.md): how it is built, the implementation notes, how to run it, and the open issues.
 
 **[HELP] Reports from real-machine owners wanted.**  Several ports have only run on an emulator (for example `z80-x1`, `z80-pcw`, `z80-enterprise`, `z80-samcoupe`, `z80-sharpmz`, `z80-pc6001`, `z80-amstradcpc`, `z80-zxspectrum`). Their key assignments were made from the emulator's key definitions, and some hardware details (boot, disk or tape timing, the screen) can only be checked on a real machine; each port's README lists them. If you run one on a real machine, please open an issue with what works and what does not.
+
+### Our own emulators
+
+From now on we make the emulators ourselves too. **[tzemu](docs/tzemu.md)** is a fork of QEMU with our machines added; it is not an official QEMU. It starts with the homebrew Z80 board (`z80-tkboard`): the CPU, the SD card, the serial console in a terminal or a window, and the WiFi module, so `net &` works without any hardware. The other ports stay on the emulators named above until tzemu has their machine.
 
 ## How it's put together
 
@@ -148,7 +152,7 @@ Once you're in as `tizix`, one command boots tizix:
 | Command | What boots | To quit |
 |---|---|---|
 | `tizix` | z80pack (cpmsim, Z80) | Ctrl+\ |
-| `tizix z80-tkboard` | the homebrew Z80 board (z80boardsim) | Ctrl+\ |
+| `tizix z80-tkboard` | the homebrew Z80 board (tzemu) | Ctrl+A, then X |
 | `tizix m68k` | m68k-mega (m68ksim, 68000) | Ctrl+] |
 | `tizix reset` | nothing — it puts the disk images back the way they shipped | — |
 
@@ -183,7 +187,7 @@ We develop on Ubuntu 24.04 (the commands below assume it too).
 | ARCH | To build | To run / test in a simulator | To use real hardware |
 |---|---|---|---|
 | `z80-z80pack` | SDCC 4.5.0 (`sdcc`, `sdasz80`, `sdldz80`, `sdar`, `makebin`); tzcc gets built from `tzcc/` | `cpmsim` and `receive` from [z80pack](https://github.com/udo-munk/z80pack) 1.37 | — |
-| `z80-tkboard` | SDCC 4.5.0 (same as above) | `z80boardsim`, built from `arch/z80-tkboard/sim/` and the Z80 core of z80pack 1.37 | a ROM writer (32KB kernel ROM), `dd` for the SD card image |
+| `z80-tkboard` | SDCC 4.5.0 (same as above) | [tzemu](docs/tzemu.md), our own emulator (`make tzemu`) | a ROM writer (32KB kernel ROM), `dd` for the SD card image |
 | `z80-pc8801` | SDCC 4.5.0 (same as above) | [M88](http://retropc.net/cisc/m88/) (a Windows PC-8801 emulator) under Wine + Xvfb, driven by `arch/z80-pc8801/tools/winerun.py`. The emulator and the PC-8801 ROM images aren't in this repo | — (not tried) |
 | `msx` | SDCC 4.5.0 (same as above) | [openMSX](https://openmsx.org/) with the C-BIOS ROMs (`make ARCH=msx run`; the machine file and a stand-in disk ROM are built from `arch/msx/emu/`, no commercial ROM is needed) | a 2DD floppy drive (or a floppy emulator) for `disks/tizix.dsk` — not tried |
 | `z80-trs80` | SDCC 4.5.0 (same as above) | [xtrs](http://www.tim-mann.org/xtrs.html) 4.9d (`make ARCH=z80-trs80 run`; it has the free Model 4P boot ROM built in, no commercial ROM is needed) | a Model 4P with a floppy drive (or a floppy emulator) for `disks/disk4p-0` — not tried |
@@ -201,7 +205,8 @@ We develop on Ubuntu 24.04 (the commands below assume it too).
 
 Two things you'll have to get yourself — they're not in this repo:
 
-- **[z80pack](https://github.com/udo-munk/z80pack) 1.37** (MIT), the original: `make sims` builds `cpmsim` and `receive` from it and puts them in `arch/z80-z80pack/`. Take version 1.37, not a newer one. `z80boardsim`, the simulator of the homebrew board, is in `arch/z80-tkboard/sim/` and uses z80pack's Z80 core.
+- **[z80pack](https://github.com/udo-munk/z80pack) 1.37** (MIT), the original: `make sims` builds `cpmsim` and `receive` from it and puts them in `arch/z80-z80pack/`. Take version 1.37, not a newer one.
+- **[tzemu](docs/tzemu.md)** (GPL): our own emulator, for `z80-tkboard`. It is the git submodule `tzemu/`; `make tzemu` fetches it, builds it and puts it in `arch/z80-tkboard/`.
 - **[rocket68](https://github.com/habedi/rocket68)** (MIT): the 68000 CPU core inside m68ksim. Put it in `arch/m68k-mega/rocket68/`.
 
 `./configure` checks all of this and tells you everything that's missing in one go. It only writes `config.mk` (where your tools are) and never touches the Makefiles. If you're working from a git checkout, run `autoconf` first to create `configure`.
@@ -209,7 +214,8 @@ Two things you'll have to get yourself — they're not in this repo:
 ```sh
 ./configure                           # look for tools on PATH
 ./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-m68k=/opt/m68k/bin --with-z80pack=../z80pack
-make sims                             # build cpmsim and z80boardsim and put them in arch/
+make sims                             # build cpmsim and receive and put them in arch/
+make tzemu                            # build tzemu (z80-tkboard) and put it in arch/
 ```
 
 ```sh
@@ -354,7 +360,7 @@ Anything that touches real hardware (dd'ing an SD card, burning ROMs, flashing t
 
 ```sh
 make run                          # z80pack: boot in cpmsim
-make ARCH=z80-tkboard run            # z80-tkboard: boot in z80boardsim
+make ARCH=z80-tkboard run            # z80-tkboard: boot in tzemu (Ctrl+A X quits); run-gui opens a window
 (cd arch/z80-pc8801/tools && python3 -u winerun.py boot)   # z80-pc8801: boot in M88 under Wine + Xvfb (after make ARCH=z80-pc8801; see Testing)
 make ARCH=msx run                 # msx: boot in openMSX (after make ARCH=msx)
 make ARCH=z80-trs80 run          # z80-trs80: boot in xtrs (DEVICE=model4p is the default; the shell is on this terminal, Ctrl+] quits)
@@ -375,7 +381,7 @@ Without an SD card the root is a FAT image inside the firmware (`/bin`, `/etc`, 
 
 ```sh
 sh python/run_regress.sh          # the regression suite: pty tests on z80pack (cpmsim), guards, tzcc runtime tests,
-                                  #   then the z80-tkboard (z80boardsim), m68k-mega (m68ksim) and esp32-wroom-32e (QEMU) sections
+                                  #   then the z80-tkboard (tzemu), m68k-mega (m68ksim) and esp32-wroom-32e (QEMU) sections
                                   #   (REGRESS_SKIP_ESP32=1 skips the ESP32 one)
 sh python/run_regress.sh --clean  # start over with a fresh disk image
 TIZIX_ARCH=z80-tkboard python3 python/test_args.py   # most tests run on z80-tkboard too
@@ -428,9 +434,10 @@ Each prints `ok` / `FAIL` lines and `0 failure(s)` at the end. A new bytecode in
 | `user/` | Source for the commands, `sh` included |
 | `tzcc/` | tzcc, our C compiler for the Z80 (it also has an x86-64 backend, used only to test itself with `make x86test`) |
 | `python/` | Tests and debugging tools (`tz80.py` is a single-step Z80 debugger: [docs/z80-z80pack/tz80.md](docs/z80-z80pack/tz80.md)) |
-| `docs/` | One page per ARCH: structure, implementation notes, how to run it, open issues ([index](docs/README.md)); also [what each command does](docs/commands.md) and [the packages](docs/packages.md) |
+| `docs/` | One page per ARCH: structure, implementation notes, how to run it, open issues ([index](docs/README.md)); also [tzemu, our emulator](docs/tzemu.md), [what each command does](docs/commands.md) and [the packages](docs/packages.md) |
 | `release/` | The script that copies the release ports to the branch `main` |
 | `docker/` | The Dockerfile and helper scripts |
+| `tzemu/` | Our own emulator, a git submodule: [docs/tzemu.md](docs/tzemu.md) |
 
 ## Things to watch out for
 
@@ -453,12 +460,12 @@ Each prints `ok` / `FAIL` lines and `0 failure(s)` at the end. A new bytecode in
 tizix stands on the shoulders of others. Big thanks to:
 
 - **[FatFs](https://elm-chan.org/fsw/ff/)** by ChaN — the FAT file system module tizix uses (`src/ff*`).
-- **[z80pack](https://github.com/udo-munk/z80pack)** by Udo Munk — the Z80 simulator (cpmsim) that z80-z80pack runs on, and the Z80 core of our board simulator.
+- **[z80pack](https://github.com/udo-munk/z80pack)** by Udo Munk — the Z80 simulator (cpmsim) that z80-z80pack runs on. The board simulator we used before tzemu was built on its Z80 core.
 - **[rocket68](https://github.com/habedi/rocket68)** by Hassan Abedi — the MC68000 CPU core inside m68ksim.
 - **[M88](http://retropc.net/cisc/m88/)** by cisc — the PC-8801 emulator the `z80-pc8801` port is developed and tested on.
 - **j80** (PC-8000 series emulator) by Shigekazu HIRAO (HAL8999) — we used it for our PC-8001 experiments (a ROM boot loader, the PC-8012-02 RAM board).
 - **XM6** by PI. (2001-2006, and again since 2022) and **XM6 TypeG** by GIMONS — the X68000 emulator the `m68k-x68000` port is developed and tested on. PI. also published the XM6 source, which we read to check how the FDC and the disk behave.
-- **[QEMU](https://www.qemu.org/)** and Espressif's fork of it (`qemu-system-xtensa -machine esp32`) — the simulator behind the `esp32-wroom-32e` regression tests; the plain QEMU also runs the `x86-ia16` ones.
+- **[QEMU](https://www.qemu.org/)** and Espressif's fork of it (`qemu-system-xtensa -machine esp32`) — the simulator behind the `esp32-wroom-32e` regression tests; the plain QEMU also runs the `x86-ia16` ones, and tzemu is built on it.
 - **[MAME](https://www.mamedev.org/)** — the emulator the `z80-zxspectrum`, `z80-amstradcpc`, `z80-rc2014`, `z80-x1`, `z80-pcw`, `z80-enterprise`, `z80-samcoupe`, `z80-sharpmz`, `z80-pc6001`, `z80-gb` and `m6502` ports are developed and tested on.
 - **[MouseBiteLabs](https://github.com/MouseBiteLabs/Game-Boy-Cartridges)** — the open Game Boy MBC3 cartridge design (CC BY-SA 4.0) the `z80-gb` port is built for.
 - **[PCjs](https://www.pcjs.org)** © 2012-2026 [Jeff Parsons](https://github.com/jeffpar) — the IBM PC emulator in the browser that `x86-ia16` was first run on an 8088 with, and that runs the browser demo (`web/ibm-pc-xt/`).

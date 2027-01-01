@@ -18,7 +18,7 @@ cd "$TOP"
 A=$(echo $ARCHS | tr ' ' '|')
 {
     git ls-files -co --exclude-standard | while read -r f; do [ -f "$f" ] && echo "$f"; done |
-    grep -E "^(\.gitignore|LICENSE|Makefile|config\.mk\.in|configure\.ac|src/|user/|tzcc/|python/[^/]*$|docs/((packages|commands)\.md|building\.html)$|(arch|docs)/($A)/|arch/common-z80/|mcu/|arch/[^/]*\.mk$)" |
+    grep -E "^(\.gitignore|LICENSE|Makefile|config\.mk\.in|configure\.ac|src/|user/|tzcc/|python/[^/]*$|docs/((packages|commands|tzemu)\.md|building\.html)$|(arch|docs)/($A)/|arch/common-z80/|mcu/|arch/[^/]*\.mk$)" |
     grep -vE '^python/(test_z80_|test_rv32_qemu|_esp_)|\.log$'
 } | sort -u > "$LIST"
 tar cf - -T "$LIST" | tar xf - -C "$DIR"
@@ -26,5 +26,8 @@ cp release/README.main.md "$DIR/README.md"
 cp release/docs-index.main.md "$DIR/docs/README.md"
 
 echo "$(wc -l < "$LIST") files -> $DIR"
+# tzemu is a submodule: a commit number in the index, not files, so it cannot be copied here
+WANT=$(git rev-parse :tzemu); HAVE=$(git -C "$DIR" rev-parse -q --verify :tzemu || true)
+[ "$WANT" = "$HAVE" ] || echo "the submodule tzemu in the release tree: ${HAVE:-none}, here $WANT (git submodule add, or check that commit out)"
 printf 'README.md\ndocs/README.md\n' >> "$LIST"; sort -u -o "$LIST" "$LIST"
 git -C "$DIR" ls-files -co --exclude-standard | sort | comm -13 "$LIST" - | sed 's/^/only in the release tree: /'

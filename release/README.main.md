@@ -9,7 +9,7 @@ This is the branch `main`, the official release. It holds ten machines: the defa
 | ARCH | Machine | How it is checked |
 |---|---|---|
 | [`z80-z80pack`](docs/z80-z80pack/README.md) | z80pack's cpmsim: Z80, 64KB, a 4MB disk image. The default | The regression suite runs here |
-| [`z80-tkboard`](docs/z80-tkboard/README.md) | A homebrew Z80 board: 32KB ROM, 32KB RAM, SD card, FT245 USB serial | Works on the real board; the suite runs on `z80boardsim` |
+| [`z80-tkboard`](docs/z80-tkboard/README.md) | A homebrew Z80 board: 32KB ROM, 32KB RAM, SD card, FT245 USB serial | Works on the real board; the suite runs on [tzemu](docs/tzemu.md), our own emulator |
 | [`esp32-wroom-32e`](docs/esp32-wroom-32e/README.md) | The first ESP32: 4MB flash with a FAT16 disk in it, WiFi | Works on the real board; the suite runs on Espressif's QEMU (no WiFi there) |
 | [`esp32-s3`](docs/esp32-s3/README.md) | ESP32-S3: two cores, 8MB flash, WiFi | Works on the real board; the suite runs on Espressif's QEMU (one core and no WiFi there) |
 | [`m68k-mega`](docs/m68k-mega/README.md) | A bare MC68000 with 1MB of SRAM and an Arduino Mega2560 on its bus, SD card | Works on the real board; the suite runs on `m68ksim` |
@@ -67,7 +67,7 @@ make ARCH=z80-tkboard PACKAGES="MINIMAL CORE"
 | ARCH | To build | To run in a simulator |
 |---|---|---|
 | `z80-z80pack` | [SDCC](https://sdcc.sourceforge.net/) 4.5.0 | `cpmsim` and `receive` from [z80pack](https://github.com/udo-munk/z80pack) 1.37 |
-| `z80-tkboard` | SDCC 4.5.0 | `z80boardsim`, built from `arch/z80-tkboard/sim/` and the Z80 core of z80pack 1.37 |
+| `z80-tkboard` | SDCC 4.5.0 | [tzemu](docs/tzemu.md), our own emulator |
 | `esp32-wroom-32e` | Espressif's `xtensa-esp32-elf-gcc` and `esptool`. WiFi also needs Espressif's WiFi binaries and lwIP 2.2.0; without them it builds without WiFi | Espressif's QEMU, `qemu-system-xtensa` |
 | `esp32-s3` | The same with `xtensa-esp32s3-elf-gcc` | The same QEMU |
 | `m68k-mega` | m68k-elf binutils 2.30 and gcc 8.3.0. avr-gcc and avrdude for the Mega | `m68ksim`, built from [rocket68](https://github.com/habedi/rocket68), which goes in `arch/m68k-mega/rocket68/`. `make ARCH=m68k-mega` stops without it |
@@ -82,7 +82,8 @@ z80pack, rocket68, NEORV32, QEMU, the Pico SDK and the WiFi binaries are not in 
 git clone --branch 1.37 https://github.com/udo-munk/z80pack ../z80pack
 autoconf
 ./configure --with-sdcc=/opt/sdcc-4.5.0/bin --with-z80pack=../z80pack
-make sims                         # cpmsim, receive and z80boardsim, put in arch/
+make sims                         # cpmsim and receive, put in arch/
+make tzemu                        # tzemu for z80-tkboard, a git submodule (docs/tzemu.md)
 make                              # z80-z80pack: kernel, commands and disk images
 make ARCH=z80-tkboard             # boot.rom and sdcard.img in arch/z80-tkboard/
 make ARCH=esp32-wroom-32e         # build/arch/esp32-wroom-32e/obj/flash.bin
@@ -100,7 +101,7 @@ make ARCH=avr-uno                 # mcu/avr-uno/build/mcu.hex
 
 ```sh
 make run                          # cpmsim
-make ARCH=z80-tkboard run         # z80boardsim
+make ARCH=z80-tkboard run         # tzemu (Ctrl-A x to quit); run-gui opens a window
 make ARCH=esp32-wroom-32e run     # QEMU (Ctrl-A x to quit); esp32-s3 is the same
 make ARCH=m68k-mega run           # m68ksim (Ctrl-] to quit)
 make ARCH=x86-ia16 run            # QEMU (Ctrl-] to quit)
@@ -157,6 +158,6 @@ make ARCH=avr-uno test                             # the real board on /dev/ttyA
 
 TK is the project owner and steers the design and the real-hardware work. The code was written with Google Gemini and Anthropic Claude.
 
-tizix uses [FatFs](https://elm-chan.org/fsw/ff/) by ChaN, runs on [z80pack](https://github.com/udo-munk/z80pack) by Udo Munk, and its board simulator (`arch/z80-tkboard/sim/`) is based on z80pack.
+tizix uses [FatFs](https://elm-chan.org/fsw/ff/) by ChaN, and runs on [z80pack](https://github.com/udo-munk/z80pack) by Udo Munk and on tzemu, which is built on [QEMU](https://www.qemu.org/).
 
 MIT, see [LICENSE](LICENSE). FatFs (`src/ff*`) has its own 1-clause BSD-style license.
