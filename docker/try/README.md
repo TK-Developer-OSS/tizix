@@ -1,10 +1,9 @@
 ## Tizix Trial Environment
 ================
 
-Run prebuilt tizix binaries across three different simulators.
+Run prebuilt tizix binaries across two different simulators.
 
   tizix              z80pack (cpmsim, Z80)        To quit: Ctrl+\
-  tizix z80-tkboard     Homebrew Z80 board (tzemu)     To quit: Ctrl+A, then X
   tizix m68k         68000 (m68ksim)              To quit: Ctrl+]
   tizix reset        Restore disk images to their default state
 

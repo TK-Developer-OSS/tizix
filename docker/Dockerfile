@@ -10,7 +10,7 @@
 #
 #   固定しているもの(版ずれで苦しんだので、全部ハッシュで止める):
 #     SDCC 4.5.0(公式バイナリ配布物)/ binutils 2.30 + gcc 8.3.0(m68k-elf)/
-#     z80pack 1.37(本家)/ tzemu / rocket68(同梱コピー)
+#     z80pack 1.37(本家)/ rocket68(同梱コピー)
 
 # ---------------------------------------------------------------- builder
 FROM docker.io/library/ubuntu:24.04 AS builder
@@ -21,8 +21,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential gcc-11 g++-11 bison flex texinfo \
         libgmp-dev libmpfr-dev libmpc-dev \
-        curl ca-certificates bzip2 xz-utils file \
-        git python3 python3-venv ninja-build pkg-config libglib2.0-dev && \
+        curl ca-certificates bzip2 xz-utils file && \
     rm -rf /var/lib/apt/lists/*
 
 ARG SDCC_SHA256=3395722e3f8a31ce6a14c75fc419f586a3573b939f85efee5c88cdd35820a240
@@ -66,13 +65,6 @@ RUN curl -sSL -o z80pack.tar.gz https://github.com/udo-munk/z80pack/archive/refs
     make -C /opt/z80pack/cpmsim/srcsim && make -C /opt/z80pack/cpmsim/srctools receive && \
     test -x /opt/z80pack/cpmsim/cpmsim && test -x /opt/z80pack/cpmsim/srctools/receive
 
-# ---- tzemu: our own emulator of the homebrew board (z80-tkboard).  No window here (no pixman), only the terminal.
-COPY tzemu.tar /build/
-RUN mkdir tzemu && tar xf tzemu.tar --no-same-owner -C tzemu && rm tzemu.tar && \
-    tzemu/setup.sh && mkdir -p /opt/tzemu && \
-    cp tzemu/work/build/tzemu-system-z80 tzemu/COPYING tzemu/COPYING.LIB /opt/tzemu/ && \
-    strip /opt/tzemu/tzemu-system-z80 && rm -rf tzemu
-
 # ---- rocket68(m68ksim の CPU コア。MIT、github.com/habedi/rocket68 の手元コピー)
 COPY rocket68.tar /build/
 RUN mkdir -p /opt/rocket68 && tar xf rocket68.tar --no-same-owner -C /opt/rocket68 && rm rocket68.tar && \
@@ -96,7 +88,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 # tzcc(ホスト gcc)・ディスク像(mtools / mkfs.fat)・回帰(python3)に要るものだけ。
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        gcc libc6-dev make python3 mtools dosfstools file procps bzip2 libglib2.0-0t64 && \
+        gcc libc6-dev make python3 mtools dosfstools file procps bzip2 && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /opt /opt

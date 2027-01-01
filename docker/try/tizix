@@ -1,6 +1,6 @@
 #!/bin/sh
 # tizix お試し: ビルド済みのカーネルとディスク像をシミュレータで起動する
-#   tizix [z80-z80pack|z80-tkboard|m68k]   (既定 z80-z80pack)
+#   tizix [z80-z80pack|m68k]   (既定 z80-z80pack)
 #   tizix reset                     ディスク像を配布時の状態に戻す
 T=$HOME/tizix
 P=$T/.pristine
@@ -8,10 +8,6 @@ case "${1:-z80pack}" in
 z80-z80pack|z80pack)
     echo "== z80pack (cpmsim)   終了: Ctrl+\\  =="; sleep 1
     cd "$T/arch/z80-z80pack" && exec python3 ../../python/cpmsim.py -d disks ;;
-z80-tkboard|z80board)
-    echo "== z80-tkboard (tzemu)   終了: Ctrl+A のあと X  =="; sleep 1
-    cd "$T/arch/z80-tkboard" && exec ./tzemu-system-z80 -display none -serial mon:stdio \
-        -bios boot.rom -drive if=sd,format=raw,file=sdcard.img ;;
 m68k|m68k-mega)
     echo "== m68k-mega (m68ksim)   終了: Ctrl+]  =="; sleep 1
     cd "$T/arch/m68k-mega" && exec ./m68ksim ../../build/arch/m68k-mega/obj/kernel.bin ../../build/arch/m68k-mega/obj/disk.img ;;
@@ -19,5 +15,5 @@ reset)
     (cd "$P" && find . -type f) | while read -r f; do cp "$P/$f" "$T/$f"; done
     echo "ディスク像を初期状態に戻した" ;;
 *)
-    echo "使い方: tizix [z80-z80pack|z80-tkboard|m68k|reset]"; exit 1 ;;
+    echo "使い方: tizix [z80-z80pack|m68k|reset]"; exit 1 ;;
 esac

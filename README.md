@@ -152,7 +152,7 @@ Once you're in as `tizix`, one command boots tizix:
 | Command | What boots | To quit |
 |---|---|---|
 | `tizix` | z80pack (cpmsim, Z80) | Ctrl+\ |
-| `tizix z80-tkboard` | the homebrew Z80 board (tzemu) | Ctrl+A, then X |
+| `tizix z80-tkboard` | the homebrew Z80 board (z80boardsim) | Ctrl+\ |
 | `tizix m68k` | m68k-mega (m68ksim, 68000) | Ctrl+] |
 | `tizix reset` | nothing — it puts the disk images back the way they shipped | — |
 

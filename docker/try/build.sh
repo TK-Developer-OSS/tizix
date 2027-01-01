@@ -16,7 +16,7 @@ rm -rf "$CTX"; mkdir -p "$CTX"
 tar cf "$CTX/src.tar" -C "$TIZIX" \
     --exclude=./.git --exclude=.gitignore --exclude=.gitattributes --exclude=.gitmodules \
     --exclude=.github --exclude=__pycache__ \
-    --exclude=./build --exclude=./out --exclude=./docker/ctx --exclude=./docker/try/ctx --exclude=./tzemu/work \
+    --exclude=./build --exclude=./out --exclude=./docker/ctx --exclude=./docker/try/ctx --exclude=./tzemu \
     --exclude=./autom4te.cache --exclude=./config.log --exclude=./config.status \
     --exclude=./config.mk --exclude=./task.md --exclude=./DEVELOP.md \
     --exclude=./arch/z80-z80pack/disks/drivea.dsk --exclude=./arch/z80-z80pack/disks/drivei.dsk \
