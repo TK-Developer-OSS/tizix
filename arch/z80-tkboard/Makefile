@@ -97,8 +97,9 @@ $(OBJDIR)/boot.ihx: $(OBJDIR)/boot.rel $(OBJDIR)/spi.rel $(OBJDIR)/sdcard.rel
 $(OBJDIR)/boot.rel: boot.s
 	$(AS) $(ASFLAGS) -o $@ $<
 
-# run: boot tizix on tzemu-system-z80, our emulator of this board (`make tzemu` in the top directory puts it here;
-# docs/tzemu.md).  In the terminal; Ctrl+A X quits.  run-gui: the same in a window.
+# run: boot tizix on tzemu-system-z80, our emulator of this board (docs/tzemu.md).  When it is not here yet,
+# `make tzemu` in the top directory fetches it from GitHub, builds it and puts it here.
+# In the terminal; Ctrl+A X quits.  run-gui: the same in a window.
 #
 # $(FATDSK) is not a prerequisite: its rule builds every command again each time (.PHONY in common-sdcc.mk), which takes
 # tens of seconds.  So look at the time stamps here, and build it only when a command or the kernel is newer.
@@ -115,10 +116,13 @@ fresh-fatdsk: $(DISK)
 		echo "$(FATDSK) is up to date"; \
 	fi
 
-run: fresh-fatdsk
+tzemu-system-z80:
+	$(MAKE) -C ../.. tzemu
+
+run: $(TZEMU) fresh-fatdsk
 	$(TZEMU) -display none -serial mon:stdio $(TZEMUFLAGS)
 
-run-gui: fresh-fatdsk
+run-gui: $(TZEMU) fresh-fatdsk
 	$(TZEMU) -display gtk -serial vc -monitor none $(TZEMUFLAGS)
 
 # 実機転送ガイド(ROM ライター/SD カード書き込み手順の表示のみ)

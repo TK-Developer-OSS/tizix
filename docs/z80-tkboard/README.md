@@ -69,8 +69,7 @@ Memory map:
 
 - Build: `make ARCH=z80-tkboard` (SDCC 4.5.0).  Check the `ROM image end ... (free N B)` line; after changing a header such
   as `kmem.h`, `make clean` first.
-- Emulator: `make tzemu`, once (it is the git submodule `tzemu/`).  Then
-  `make ARCH=z80-tkboard run` boots `boot.rom` and `sdcard.img` in the terminal (Ctrl+A X quits), and `run-gui` in a window.
+- Emulator: `make ARCH=z80-tkboard run` boots `boot.rom` and `sdcard.img` in the terminal (Ctrl+A X quits), and `run-gui` in a window.
   They rebuild `sdcard.img` only when `user/*.c` or the kernel is newer.  More in [tzemu](../tzemu.md).
 - Tests: `run_regress.sh` runs `test_cmds_all`, `test_args`, `test_rx`, `test_rx_cksum` and `test_esp_net` on
   tzemu (`REGRESS_SKIP_Z80BOARD=1` skips them).  Most tests also run with `TIZIX_ARCH=z80-tkboard`.

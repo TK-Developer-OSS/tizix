@@ -32,7 +32,8 @@ sudo apt install libpixman-1-dev libgtk-3-dev libsdl2-dev     # for the window; 
 make tzemu                            # fetches and builds it the first time, and puts it in arch/z80-tkboard/
 ```
 
-tzemu is a git submodule of tizix, in `tzemu/`; `make tzemu` fetches it when that directory is empty.  The first build also
+tzemu is a git submodule of tizix, in `tzemu/`; `make tzemu` fetches it when that directory is empty, and
+`make ARCH=z80-tkboard run` does all of this by itself when there is no tzemu yet.  The first build also
 fetches QEMU, and takes some minutes and about 400MB in `tzemu/work/`.  `make tzemu TZEMU_DIR=DIR` uses a tzemu in another
 place.  To move to a newer tzemu: `git submodule update --init tzemu`, remove `tzemu/work/`, and `make tzemu` again.
 

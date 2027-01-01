@@ -31,9 +31,11 @@ sims:
 # tzemu-system-z80: our own emulator of the homebrew board (docs/tzemu.md).  Its source is the git submodule tzemu/.
 #   Built there when setup.sh has not run to its end yet, and put in arch/z80-tkboard.  After an update of the submodule
 #   remove tzemu/work first: setup.sh does not copy its files into a QEMU tree that is already there.
+#   A tree without the submodule (an archive, for example) gets a clone from GitHub instead.
 TZEMU_DIR ?= tzemu
+TZEMU_URL ?= https://github.com/TK-Developer-OSS/tzemu.git
 tzemu:
-	test -f $(TZEMU_DIR)/setup.sh || git submodule update --init tzemu
+	test -f $(TZEMU_DIR)/setup.sh || git submodule update --init $(TZEMU_DIR) || git clone $(TZEMU_URL) $(TZEMU_DIR)
 	test -x $(TZEMU_DIR)/work/build/tzemu-system-z80 || $(TZEMU_DIR)/setup.sh
 	cp $(TZEMU_DIR)/work/build/tzemu-system-z80 arch/z80-tkboard/tzemu-system-z80
 
